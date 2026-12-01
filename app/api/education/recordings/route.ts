@@ -1,3 +1,4 @@
+import { studentSessionScope } from "@/lib/education/tuition";
 import { NextResponse } from "next/server";
 import { getCurrentDatabaseUser, canTeach } from "@/lib/databaseAuth";
 import { getPrisma } from "@/lib/prisma";
@@ -10,13 +11,14 @@ export async function GET() {
   if (!user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+  if (user.role === "TEACHER" && !canTeach(user)) return NextResponse.json({ error: "Teacher account is pending approval" }, { status: 403 });
 
   const where =
     user.role === "ADMIN"
       ? {}
       : user.role === "TEACHER"
         ? { class: { teacherId: user.id } }
-        : { class: { course: { enrollments: { some: { studentId: user.id } } } } };
+        : { class: { ...studentSessionScope(user.id) } };
 
   const recordings = await prisma.recording.findMany({
     where,

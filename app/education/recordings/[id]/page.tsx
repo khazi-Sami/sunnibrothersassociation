@@ -4,7 +4,7 @@ import { getServerSession } from "next-auth";
 import { notFound, redirect } from "next/navigation";
 import { authOptions } from "@/lib/auth";
 import { getPrisma } from "@/lib/prisma";
-import { getCurrentDatabaseUser } from "@/lib/databaseAuth";
+import { getCurrentDatabaseUser, canTeach } from "@/lib/databaseAuth";
 import TutorialProgress from "@/app/components/TutorialProgress";
 import { extractYouTubeVideoId, isValidYouTubeVideoId } from "@/lib/education/videoLinks";
 
@@ -51,8 +51,8 @@ export default async function RecordingPage({ params }: PageProps) {
   }
 
   const isAdmin = user.role === "ADMIN";
-  const isAssignedTeacher = recording.class.teacherId === session.user.id;
-  const isEnrolledStudent = user.role === "STUDENT" && recording.class.course.enrollments.length > 0;
+  const isAssignedTeacher = user.role === "TEACHER" && canTeach(user) && recording.class.teacherId === user.id;
+  const isEnrolledStudent = user.role === "STUDENT" && recording.class.course.enrollments.length > 0 && (recording.class.sessionType === "COURSE" || recording.class.assignedStudentIds.includes(session.user.id));
 
   if (!isAdmin && !isAssignedTeacher && !isEnrolledStudent) {
     return <AccessDenied />;

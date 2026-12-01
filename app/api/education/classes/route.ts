@@ -1,3 +1,4 @@
+import { saveSession, ScheduleError, studentSessionScope } from "@/lib/education/tuition";
 import { NextResponse } from "next/server";
 import { getCurrentDatabaseUser, canTeach } from "@/lib/databaseAuth";
 import { getPrisma } from "@/lib/prisma";
@@ -11,6 +12,7 @@ export async function GET() {
   if (!user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+  if (user.role === "TEACHER" && !canTeach(user)) return NextResponse.json({ error: "Teacher account is pending approval" }, { status: 403 });
 
   const now = new Date();
 
@@ -31,7 +33,7 @@ export async function GET() {
       orderBy: { scheduledAt: "asc" },
       include: {
         teacher: { select: { name: true, email: true } },
-        course: { select: { id: true, title: true } },
+        course: { select: { id: true, title: true, enrollments: { select: { studentId: true, student: { select: { name: true } } } } } },
       },
     });
     return NextResponse.json({ classes });
@@ -43,7 +45,7 @@ export async function GET() {
       orderBy: { scheduledAt: "asc" },
       include: {
         teacher: { select: { name: true, email: true } },
-        course: { select: { id: true, title: true } },
+        course: { select: { id: true, title: true, enrollments: { select: { studentId: true, student: { select: { name: true } } } } } },
       },
     });
     return NextResponse.json({ classes });
@@ -52,7 +54,7 @@ export async function GET() {
   const classes = await prisma.class.findMany({
     where: {
       ...baseWhere,
-      course: { enrollments: { some: { studentId: user.id } } },
+      ...studentSessionScope(user.id),
     },
     orderBy: { scheduledAt: "asc" },
     select: {
@@ -63,6 +65,8 @@ export async function GET() {
       durationMinutes: true,
       status: true,
       classType: true,
+      sessionType: true,
+      subject: true,
       teacher: { select: { name: true, email: true } },
       course: { select: { id: true, title: true } },
     },
@@ -98,7 +102,7 @@ export async function POST(req: Request) {
   const durationMinutes = Number(body.durationMinutes ?? 60);
   const media = parseClassMediaInput(body.classType, body.youtubeUrl, body.googleMeetUrl);
 
-  if (!title || !courseId || !scheduledAtRaw || Number.isNaN(durationMinutes) || durationMinutes < 15 || durationMinutes > 480) {
+  if (!title || title.length > 160 || (description?.length ?? 0) > 2000 || !courseId || !scheduledAtRaw || !Number.isInteger(durationMinutes) || durationMinutes < 15 || durationMinutes > 480) {
     return NextResponse.json({ error: "title, courseId, scheduledAt, and valid durationMinutes are required" }, { status: 400 });
   }
 
@@ -106,6 +110,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: media.error }, { status: 400 });
   }
 
+  if (!/(Z|[+-]\d{2}:\d{2})$/.test(scheduledAtRaw)) return NextResponse.json({ error: "scheduledAt must include a timezone" }, { status: 400 });
   const scheduledAt = new Date(scheduledAtRaw);
   if (Number.isNaN(scheduledAt.getTime())) {
     return NextResponse.json({ error: "Invalid scheduledAt" }, { status: 400 });
@@ -128,19 +133,13 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "You can only schedule classes for your own course" }, { status: 403 });
   }
 
-  const created = await prisma.class.create({
-    data: {
-      courseId,
-      title,
-      description,
-      classType: media.value.classType,
-      youtubeVideoId: media.value.youtubeVideoId,
-      googleMeetUrl: media.value.googleMeetUrl,
-      scheduledAt,
-      durationMinutes,
-      teacherId: user.role === "ADMIN" ? course.teacherId : user.id,
-    },
-  });
-
-  return NextResponse.json({ class: created }, { status: 201 });
+  const subject = typeof body.subject === "string" ? body.subject.trim() : "";
+  if (subject.length > 120) return NextResponse.json({ error: "Subject is too long" }, { status: 400 });
+  try {
+    const result = await saveSession({ courseId, title, description, classType: media.value.classType, youtubeVideoId: media.value.youtubeVideoId, googleMeetUrl: media.value.googleMeetUrl, scheduledAt, durationMinutes, teacherId: course.teacherId, subject: subject || null, sessionType: body.sessionType || "COURSE", assignedStudentIds: body.assignedStudentIds || [] }, user);
+    return NextResponse.json({ class: result }, { status: 201 });
+  } catch (error) {
+    if (error instanceof ScheduleError) return NextResponse.json({ error: error.message }, { status: 409 });
+    throw error;
+  }
 }

@@ -6,6 +6,7 @@ import { authOptions } from "@/lib/auth";
 import { autoExpireClassIfNeeded } from "@/lib/education/liveClasses";
 import { getStoredClassMediaError } from "@/lib/education/videoLinks";
 import { getPrisma } from "@/lib/prisma";
+import { getCurrentDatabaseUser, canTeach } from "@/lib/databaseAuth";
 import ClassQuestionsPanel, { type ClassQuestionItem } from "./ClassQuestionsPanel";
 import LiveClassActions from "./LiveClassActions";
 
@@ -22,6 +23,8 @@ export default async function StudentLiveClassPage({ params }: PageProps) {
     redirect("/login");
   }
 
+  const currentUser = await getCurrentDatabaseUser();
+  if (!currentUser) redirect("/login");
   const { id } = await params;
   const prisma = getPrisma();
 
@@ -58,15 +61,15 @@ export default async function StudentLiveClassPage({ params }: PageProps) {
   }
 
   const isAdmin = session.user.role === "ADMIN";
-  const isAssignedTeacher = klass.teacherId === session.user.id;
-  const isEnrolledStudent = session.user.role === "STUDENT" && klass.course.enrollments.length > 0;
+  const isAssignedTeacher = currentUser.role === "TEACHER" && canTeach(currentUser) && klass.teacherId === currentUser.id;
+  const isEnrolledStudent = session.user.role === "STUDENT" && klass.course.enrollments.length > 0 && (klass.sessionType === "COURSE" || klass.assignedStudentIds.includes(session.user.id));
   const canAccessClass = isAdmin || isAssignedTeacher || isEnrolledStudent;
 
   if (!canAccessClass) {
     return <AccessDenied />;
   }
 
-  if (isEnrolledStudent && klass.status === "LIVE") {
+  if (isEnrolledStudent && klass.status === "LIVE" && klass.classType === "YOUTUBE_LIVE") {
     const now = new Date();
     await prisma.classAttendance.upsert({
       where: { classId_studentId: { classId: klass.id, studentId: session.user.id } },
@@ -106,12 +109,14 @@ export default async function StudentLiveClassPage({ params }: PageProps) {
           <h1 style={titleStyle}>{klass.title}</h1>
           <p style={metaStyle}>Teacher: {teacherName}</p>
           <p style={metaStyle}>Course: {klass.course.title}</p>
+          <p style={metaStyle}>{klass.subject || "General"} · {klass.sessionType.replaceAll("_", " ")} · {klass.durationMinutes} minutes</p>
           {renderStatusSummary(klass.status, klass.scheduledAt)}
         </section>
 
         {canManageQuestions ? (
           <LiveClassActions
             classId={klass.id}
+            classType={klass.classType}
             status={klass.status}
             startDisabledReason={klass.status === "SCHEDULED" ? mediaError : null}
           />
@@ -165,11 +170,9 @@ export default async function StudentLiveClassPage({ params }: PageProps) {
               <span style={mutedStyle}>This class is conducted through Google Meet.</span>
             </div>
             <h2 style={sectionHeadingStyle}>Interactive Live Class</h2>
-            <p style={mutedStyle}>Open the meeting in a new tab to join the class.</p>
+            <p style={mutedStyle}>Open the meeting in a new tab to join the class. Your teacher controls admission and meeting restrictions in Google Meet.</p>
             {klass.googleMeetUrl ? (
-              <a href={klass.googleMeetUrl} target="_blank" rel="noopener noreferrer" style={primaryButtonStyle}>
-                Join Google Meet
-              </a>
+              <form action={`/api/education/classes/${klass.id}/join`} method="POST" target="_blank" rel="noopener"><button type="submit" style={primaryButtonStyle}>Join Meeting</button></form>
             ) : (
               <p style={errorTextStyle}>This Google Meet class is missing a valid Meet URL.</p>
             )}
@@ -249,7 +252,7 @@ function LiveBadge() {
 }
 
 function formatDateTime(value: Date): string {
-  return value.toLocaleString(undefined, { month: "long", day: "numeric", weekday: "long", hour: "numeric", minute: "2-digit" });
+  return value.toLocaleString("en-IN", { timeZone: "Asia/Kolkata", timeZoneName: "short", month: "long", day: "numeric", weekday: "long", hour: "numeric", minute: "2-digit" });
 }
 
 const pageStyle: CSSProperties = { minHeight: "100vh", padding: "24px 16px 84px", background: "linear-gradient(180deg, #f5f7f4 0%, #eef2ef 100%)" };

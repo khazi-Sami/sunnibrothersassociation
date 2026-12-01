@@ -35,6 +35,16 @@ async function main() {
         if (kind === 'completed') await prisma.recording.upsert({ where: { id: `demo-recording-${i}` }, update: {}, create: { id: `demo-recording-${i}`, classId, title: `${course.title} recording`, videoUrl: 'https://www.youtube.com/watch?v=vDqOoI-4Z6M', youtubeVideoId: 'vDqOoI-4Z6M', createdById: teacher.id } });
       }
     }
+    for (const [index, type] of ['INDIVIDUAL', 'GROUP', 'DOUBT_CLEARING'].entries()) {
+      await prisma.class.upsert({ where: { id: `demo-meet-${type.toLowerCase()}` }, update: {}, create: {
+        id: `demo-meet-${type.toLowerCase()}`, title: `Demo ${type.toLowerCase().replaceAll('_', ' ')} tuition`,
+        courseId: `demo-course-${index}`, teacherId: users.TEACHER[index].id,
+        classType: 'GOOGLE_MEET', googleMeetUrl: 'https://meet.google.com/abc-defg-hij',
+        scheduledAt: new Date(Date.now() + (10 + index) * 86400000), durationMinutes: 45,
+        sessionType: type, subject: 'Mathematics', assignedStudentIds: users.STUDENT.slice(0, type === 'INDIVIDUAL' ? 1 : 2).map(s => s.id),
+        description: 'Local workflow fixture only. This is not a real meeting.'
+      } });
+    }
     console.log('Demo accounts: admin1–2@example.test, teacher1–3@example.test, student1–5@example.test. Password: the DEMO_PASSWORD you supplied. Existing passwords are unchanged.');
   } finally { await prisma.$disconnect(); }
 }

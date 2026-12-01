@@ -278,6 +278,9 @@ model Enrollment {
 }
 
 model Class {
+  sessionType String @default("COURSE")
+  subject String?
+  assignedStudentIds String[] @default([])
   id              String            @id @default(cuid())
   courseId        String
   course          Course            @relation(fields: [courseId], references: [id], onDelete: Cascade)
@@ -323,6 +326,7 @@ model Recording {
 }
 
 model ClassAttendance {
+  joinClickedAt DateTime?
   id         String    @id @default(cuid())
   classId    String
   class      Class     @relation(fields: [classId], references: [id], onDelete: Cascade)

@@ -1,0 +1,3 @@
+ALTER TABLE "Class" ADD COLUMN "sessionType" TEXT NOT NULL DEFAULT 'COURSE', ADD COLUMN "subject" TEXT, ADD COLUMN "assignedStudentIds" TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[];
+ALTER TABLE "Class" ADD CONSTRAINT "Class_sessionType_check" CHECK ("sessionType" IN ('COURSE', 'INDIVIDUAL', 'GROUP', 'DOUBT_CLEARING'));
+ALTER TABLE "ClassAttendance" ADD COLUMN "joinClickedAt" TIMESTAMP(3);

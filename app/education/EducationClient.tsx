@@ -13,7 +13,7 @@ type ClassType = "YOUTUBE_LIVE" | "GOOGLE_MEET";
 type ClassLifecycleAction = "start" | "end" | "cancel";
 type CourseItem = { id: string; title: string; description: string | null; teacher: { id: string; name: string | null; email: string }; isEnrolled?: boolean };
 type TeacherItem = { id: string; name: string | null; email: string };
-type ClassItem = { id: string; title: string; description: string | null; scheduledAt: string; durationMinutes: number; status: ClassStatus; classType: ClassType; youtubeVideoId: string | null; googleMeetUrl: string | null; teacher: { name: string | null; email: string }; course: { id: string; title: string } };
+type ClassItem = { sessionType: string; subject: string | null; assignedStudentIds?: string[]; id: string; title: string; description: string | null; scheduledAt: string; durationMinutes: number; status: ClassStatus; classType: ClassType; youtubeVideoId: string | null; googleMeetUrl: string | null; teacher: { name: string | null; email: string }; course: { id: string; title: string; enrollments?: { studentId: string; student: { name: string | null } }[] } };
 type RecordingItem = { subject: string | null; chapter: string | null; id: string; title: string; description: string | null; videoUrl: string; youtubeVideoId: string | null; thumbnailUrl: string | null; createdAt: string; class: { id: string; title: string; scheduledAt: string; course: { id: string; title: string } }; createdBy: { name: string | null; email: string } };
 
 const classTypeLabels: Record<ClassType, { title: string; platform: string; description: string }> = {
@@ -23,7 +23,7 @@ const classTypeLabels: Record<ClassType, { title: string; platform: string; desc
     description: "Best for large classes and lectures.",
   },
   GOOGLE_MEET: {
-    title: "Interactive Class",
+    title: "Google Meet Interactive Class",
     platform: "Google Meet",
     description: "Best for smaller classes where students need to speak.",
   },
@@ -49,6 +49,11 @@ export default function EducationClient({ role, initialAction }: { role: Role; i
   const [description, setDescription] = useState("");
   const [classDate, setClassDate] = useState("");
   const [classTime, setClassTime] = useState("");
+  const [sessionType, setSessionType] = useState("COURSE");
+  const [subject, setSubject] = useState("");
+  const [assignedStudentIds, setAssignedStudentIds] = useState<string[]>([]);
+  const [eligible, setEligible] = useState<{ id: string; name: string | null; email: string }[]>([]);
+  const [filters, setFilters] = useState<Record<string, string>>({});
   const [classType, setClassType] = useState<ClassType>("YOUTUBE_LIVE");
   const [youtubeLiveUrl, setYoutubeLiveUrl] = useState("");
   const [googleMeetUrl, setGoogleMeetUrl] = useState("");
@@ -124,6 +129,13 @@ export default function EducationClient({ role, initialAction }: { role: Role; i
     return () => window.clearInterval(interval);
   }, [loadData]);
 
+  useEffect(() => {
+    if (!canManageClasses || !selectedCourseId) return;
+    const controller = new AbortController();
+    fetch(`/api/education/eligible-students?courseId=${encodeURIComponent(selectedCourseId)}`, { signal: controller.signal }).then(async r => { if (!r.ok) throw new Error("Unable to load course students"); return r.json(); }).then(d => setEligible(d.students || [])).catch(e => { if (e.name !== "AbortError") setError(e.message); });
+    return () => controller.abort();
+  }, [canManageClasses, selectedCourseId]);
+  const filteredClasses = classes.filter(c => (!filters.teacher || c.teacher.email === filters.teacher) && (!filters.course || c.course.id === filters.course) && (!filters.subject || c.subject === filters.subject) && (!filters.provider || c.classType === filters.provider) && (!filters.session || c.sessionType === filters.session) && (!filters.status || c.status === filters.status) && (!filters.student || (c.sessionType === "COURSE" ? c.course.enrollments?.some(e => e.studentId === filters.student) : c.assignedStudentIds?.includes(filters.student))));
   const teacherClasses = useMemo(() => classes, [classes]);
   const priorityClass = useMemo(() => {
     const liveClass = classes.find((klass) => klass.status === "LIVE");
@@ -214,6 +226,7 @@ export default function EducationClient({ role, initialAction }: { role: Role; i
           courseId: selectedCourseId,
           description,
           classType,
+          subject, sessionType, assignedStudentIds,
           youtubeUrl: classType === "YOUTUBE_LIVE" ? youtubeLiveUrl : "",
           googleMeetUrl: classType === "GOOGLE_MEET" ? googleMeetUrl : "",
           scheduledAt,
@@ -284,6 +297,7 @@ export default function EducationClient({ role, initialAction }: { role: Role; i
   function resetClassForm() {
     setEditingClassId(null);
     setTitle("");
+    setSubject(""); setSessionType("COURSE"); setAssignedStudentIds([]);
     setDescription("");
     setClassDate("");
     setClassTime("");
@@ -302,6 +316,7 @@ export default function EducationClient({ role, initialAction }: { role: Role; i
     setClassDate(parts.date);
     setClassTime(parts.time);
     setClassType(klass.classType);
+    setSessionType(klass.sessionType); setSubject(klass.subject || ""); setAssignedStudentIds(klass.assignedStudentIds || []);
     setYoutubeLiveUrl(klass.youtubeVideoId ? `https://www.youtube.com/watch?v=${klass.youtubeVideoId}` : "");
     setGoogleMeetUrl(klass.googleMeetUrl ?? "");
     setDurationMinutes(klass.durationMinutes);
@@ -360,7 +375,7 @@ export default function EducationClient({ role, initialAction }: { role: Role; i
               <div style={formGridStyle}>
                 <label style={fieldStyle}>
                   <span style={fieldLabelStyle}>Course</span>
-                  <select value={selectedCourseId} onChange={(e) => setSelectedCourseId(e.target.value)} required style={inputStyle}>
+                  <select aria-label="Course" value={selectedCourseId} onChange={(e) => { setSelectedCourseId(e.target.value); setAssignedStudentIds([]); }} required style={inputStyle}>
                     <option value="">{courses.length === 0 ? "Create a course first" : "Select course"}</option>
                     {courses.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
                   </select>
@@ -378,7 +393,7 @@ export default function EducationClient({ role, initialAction }: { role: Role; i
 
                 <div style={{ display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))" }}>
                   <label style={fieldStyle}>
-                    <span style={fieldLabelStyle}>Date</span>
+                    <span style={fieldLabelStyle}>Date (IST)</span>
                     <input type="date" value={classDate} min={toDateInputValue(new Date())} onChange={(e) => setClassDate(e.target.value)} required style={inputStyle} />
                   </label>
                   <label style={fieldStyle}>
@@ -391,6 +406,9 @@ export default function EducationClient({ role, initialAction }: { role: Role; i
                   </label>
                 </div>
 
+                <label style={fieldStyle}><span>Subject</span><input maxLength={120} value={subject} onChange={e=>setSubject(e.target.value)} placeholder="e.g. Algebra" style={inputStyle}/></label>
+                <label style={fieldStyle}><span>Session type</span><select aria-label="Session type" value={sessionType} onChange={e=>{setSessionType(e.target.value);setAssignedStudentIds([]);}} style={inputStyle}><option value="COURSE">Whole course</option><option value="INDIVIDUAL">Individual tuition (one student)</option><option value="GROUP">Group tuition (two or more students)</option><option value="DOUBT_CLEARING">Doubt-clearing session</option></select></label>
+                {sessionType !== "COURSE" && <fieldset style={{border:0,maxHeight:260,overflowY:"auto"}}><legend>Assign enrolled students</legend>{eligible.length ? eligible.map(s=><label key={s.id} style={{display:"flex",alignItems:"center",gap:8,padding:8}}><input type="checkbox" checked={assignedStudentIds.includes(s.id)} onChange={e=>setAssignedStudentIds(old=>e.target.checked ? sessionType === "INDIVIDUAL" ? [s.id] : [...old,s.id] : old.filter(id=>id!==s.id))}/>{s.name || s.email}</label>) : <p>No active students enrolled in this course.</p>}</fieldset>}
                 <div style={fieldStyle}>
                   <span style={fieldLabelStyle}>Class Type</span>
                   <div style={{ display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))" }}>
@@ -417,8 +435,9 @@ export default function EducationClient({ role, initialAction }: { role: Role; i
                 ) : (
                   <label style={fieldStyle}>
                     <span style={fieldLabelStyle}>Google Meet URL</span>
-                    <input value={googleMeetUrl} onChange={(e) => setGoogleMeetUrl(e.target.value)} required placeholder="https://meet.google.com/abc-defg-hij" style={inputStyle} />
-                    <span style={helpTextStyle}>Create a meeting in Google Meet and paste the meeting URL here.</span>
+                    <input aria-label="Google Meet URL" value={googleMeetUrl} onChange={(e) => setGoogleMeetUrl(e.target.value)} required placeholder="https://meet.google.com/abc-defg-hij" style={inputStyle} />
+                    <a href="https://meet.google.com/new" target="_blank" rel="noopener noreferrer" className="site-btn-secondary">Create Google Meet</a>
+                    <span style={helpTextStyle}>Create the meeting in Google, then paste its link here. The host controls admission and meeting restrictions. Start the SBA classroom when you are ready for students to join.</span>
                   </label>
                 )}
 
@@ -483,17 +502,20 @@ export default function EducationClient({ role, initialAction }: { role: Role; i
         <section style={panelStyle} className="education-section">
           <div style={smallLabelStyle}>Upcoming Classes</div>
           <h2 style={sectionTitleStyle}>Live class schedule.</h2>
+          {canManageClasses && <><p>{classes.filter(c=>c.sessionType==="INDIVIDUAL").length} individual · {classes.filter(c=>c.sessionType==="GROUP").length} group sessions · {classes.filter(c=>new Date(c.scheduledAt).toLocaleDateString("en-IN",{timeZone:"Asia/Kolkata"})===new Date().toLocaleDateString("en-IN",{timeZone:"Asia/Kolkata"})).length} classes today</p><div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(150px,1fr))",gap:8,marginTop:12}}>{([['teacher','Teacher',classes.map(c=>[c.teacher.email,c.teacher.name||c.teacher.email])],['course','Course',classes.map(c=>[c.course.id,c.course.title])],['subject','Subject',classes.filter(c=>c.subject).map(c=>[c.subject!,c.subject!])],['provider','Provider',[['GOOGLE_MEET','Google Meet'],['YOUTUBE_LIVE','YouTube Live']]],['session','Session type',['COURSE','INDIVIDUAL','GROUP','DOUBT_CLEARING'].map(s=>[s,s])],['status','Status',['SCHEDULED','LIVE','ENDED','CANCELLED'].map(s=>[s,s])],['student','Student',classes.flatMap(c=>(c.course.enrollments||[]).map(e=>[e.studentId,e.student.name||e.studentId]))]] as [string,string,string[][]][]).map(([key,label,options])=><label key={key} style={{display:"grid",gap:5,minWidth:0}}>{label}<select style={{width:"100%"}} aria-label={`Filter by ${label.toLowerCase()}`} value={filters[key]||""} onChange={e=>setFilters(old=>({...old,[key]:e.target.value}))}><option value="">All</option>{[...new Map(options.map(o=>[o[0],o])).values()].map(([value,text])=><option value={value} key={value}>{text}</option>)}</select></label>)}</div></>}
+
+          {!loading && classes.length > 0 && filteredClasses.length === 0 && <p>No sessions match these filters.</p>}
           {loading ? <p style={mutedStyle}>Loading classes...</p> : classes.length === 0 ? <p style={mutedStyle}>No upcoming classes yet.</p> : (
             <div style={{ display: "grid", gap: 16, marginTop: 20 }}>
-              {classes.map((klass) => {
-                const mediaError = getClassMediaError(klass);
+              {filteredClasses.map((klass) => {
+                const mediaError = canManageClasses ? getClassMediaError(klass) : null;
 
                 return (
                 <div key={klass.id} style={contentCardStyle}>
                   <div style={{ display: "flex", justifyContent: "space-between", gap: 18, flexWrap: "wrap", alignItems: "start" }}>
                     <div style={{ minWidth: 240, flex: "1 1 360px" }}>
                       <h3 style={{ fontSize: 28, lineHeight: 1.02, color: "#173127", fontFamily: "var(--font-playfair), Georgia, serif" }}>{klass.title}</h3>
-                      <p style={{ marginTop: 10, color: "#586a62", lineHeight: 1.7 }}>{klass.description || "No description"}</p>
+                      <p style={{ marginTop: 10, color: "#586a62", lineHeight: 1.7 }}>{klass.subject ? `${klass.subject} · ` : ""}{klass.sessionType.replaceAll("_", " ")} · {klass.description || "No description"}</p>
                       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 12 }}>
                         <span style={softChipStyle}>{formatClassDateTime(klass.scheduledAt)}</span>
                         <span style={softChipStyle}>{classTypeLabels[klass.classType].title}</span>

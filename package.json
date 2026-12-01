@@ -15,7 +15,9 @@
     "test:release-cleanup": "node tests/release-cleanup.test.cjs",
     "test:admin-crud": "node tests/admin-crud.test.cjs",
     "lint": "eslint",
-    "prisma:seed": "node prisma/seed.js"
+    "prisma:seed": "node prisma/seed.js",
+    "test:meet": "node tests/meet.integration.mjs",
+    "test:meet-browser": "node tests/meet.browser.mjs"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.1",
