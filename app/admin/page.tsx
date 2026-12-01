@@ -6,7 +6,7 @@ import { getPrisma } from "@/lib/prisma";
 export default async function AdminPage() {
   const prisma = getPrisma(); const now = new Date(); const start = new Date(now); start.setHours(0,0,0,0); const end = new Date(start); end.setDate(end.getDate()+1);
   const [students,activeTeachers,courses,upcoming,today,pending,unread,recentClasses] = await Promise.all([
-    prisma.user.count({where:{role:"STUDENT"}}), prisma.teacherProfile.count({where:{status:"ACTIVE"}}), prisma.course.count(),
+    prisma.user.count({where:{role:"STUDENT",isActive:true}}), prisma.teacherProfile.count({where:{status:"ACTIVE"}}), prisma.course.count(),
     prisma.class.count({where:{status:"SCHEDULED",scheduledAt:{gte:now}}}), prisma.class.count({where:{scheduledAt:{gte:start,lt:end}}}),
     prisma.financialAssistanceRequest.count({where:{status:{in:["PENDING","UNDER_REVIEW"]}}}), prisma.adminNotification.count({where:{isRead:false}}),
     prisma.class.findMany({where:{scheduledAt:{gte:now}},orderBy:{scheduledAt:"asc"},take:5,include:{course:{select:{title:true}},teacher:{select:{name:true,email:true}},_count:{select:{attendances:true}}}}),

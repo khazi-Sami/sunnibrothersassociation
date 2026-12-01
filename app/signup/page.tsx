@@ -44,12 +44,12 @@ export default function SignupPage() {
 
             <form onSubmit={handleSubmit} style={{ display: "grid", gap: 14, marginTop: 28 }}>
               <label className="auth-field-label" htmlFor="signup-name">Your name</label>
-              <input id="signup-name" autoComplete="name" placeholder="Your name" value={name} onChange={(e) => setName(e.target.value)} style={inputStyle} />
+              <input id="signup-name" required maxLength={100} autoComplete="name" placeholder="Your name" value={name} onChange={(e) => setName(e.target.value)} style={inputStyle} />
               <label className="auth-field-label" htmlFor="signup-email">Email address</label>
-              <input id="signup-email" autoComplete="email" required placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} style={inputStyle} />
+              <input id="signup-email" type="email" maxLength={254} autoComplete="email" required placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} style={inputStyle} />
               <label className="auth-field-label" htmlFor="signup-password">Password</label>
               <div className="auth-password-wrap">
-                <input id="signup-password" autoComplete="new-password" required type={showPassword ? "text" : "password"} placeholder="At least 6 characters" value={password} onChange={(e) => setPassword(e.target.value)} style={inputStyle} />
+                <input id="signup-password" minLength={6} maxLength={72} autoComplete="new-password" required type={showPassword ? "text" : "password"} placeholder="At least 6 characters" value={password} onChange={(e) => setPassword(e.target.value)} style={inputStyle} />
                 <button type="button" className="auth-password-toggle" aria-label={showPassword ? "Hide password" : "Show password"} onClick={() => setShowPassword((value) => !value)}>{showPassword ? <EyeOff size={17} /> : <Eye size={17} />}</button>
               </div>
               <button type="submit" disabled={loading} style={primaryButton}>{loading ? "Creating..." : <>Create account <ArrowRight size={17} /></>}</button>

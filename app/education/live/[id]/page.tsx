@@ -66,7 +66,7 @@ export default async function StudentLiveClassPage({ params }: PageProps) {
     return <AccessDenied />;
   }
 
-  if (isEnrolledStudent) {
+  if (isEnrolledStudent && klass.status === "LIVE") {
     const now = new Date();
     await prisma.classAttendance.upsert({
       where: { classId_studentId: { classId: klass.id, studentId: session.user.id } },
@@ -141,6 +141,7 @@ export default async function StudentLiveClassPage({ params }: PageProps) {
             {klass.youtubeVideoId ? (
               <>
                 {/* Unlisted YouTube URLs can be shared outside this app. This page verifies sunnibrothers.com auth/enrollment before rendering, but it is not DRM for the underlying YouTube video. */}
+                <p style={mutedStyle}>If the player is unavailable or embedding is disabled, <a href={`https://www.youtube.com/watch?v=${encodeURIComponent(klass.youtubeVideoId)}`} target="_blank" rel="noopener noreferrer">open YouTube</a> or contact your teacher.</p>
                 <div style={playerWrapStyle}>
                   <iframe
                     src={`https://www.youtube.com/embed/${encodeURIComponent(klass.youtubeVideoId)}?autoplay=1&rel=0`}

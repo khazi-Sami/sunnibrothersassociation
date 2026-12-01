@@ -51,6 +51,8 @@ export default function LiveClassActions({ classId, status, startDisabledReason 
       <div>
         <div style={smallLabelStyle}>Teacher Controls</div>
         <h2 style={headingStyle}>Manage live class</h2>
+        <p>Start the broadcast in YouTube Studio separately. Starting here opens the SBA classroom.</p>
+        <a href="https://studio.youtube.com/" target="_blank" rel="noopener noreferrer">Open YouTube Studio</a>
       </div>
 
       {startDisabledReason ? <p style={warningStyle}>{startDisabledReason}</p> : null}

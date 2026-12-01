@@ -20,21 +20,8 @@ function formatINR(amount: number) {
   return new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(amount);
 }
 
-export default function ZakatClient() {
-  const { track } = useAnalytics();
-  const [nisab, setNisab] = useState<number>(50000);
-  const [useSilverNisabHint, setUseSilverNisabHint] = useState(true);
-  const [f, setF] = useState<MoneyFields>({ cash: 0, bank: 0, gold: 0, silver: 0, investments: 0, businessAssets: 0, receivables: 0, otherAssets: 0, debtsDue: 0 });
-
-  const totals = useMemo(() => {
-    const assets = f.cash + f.bank + f.gold + f.silver + f.investments + f.businessAssets + f.receivables + f.otherAssets;
-    const net = Math.max(0, assets - f.debtsDue);
-    const zakatable = net >= nisab;
-    const zakatDue = zakatable ? net * 0.025 : 0;
-    return { assets, net, zakatable, zakatDue };
-  }, [f, nisab]);
-
-  function Field({ label, value, onCommit, hint }: { label: string; value: number; onCommit: (v: number) => void; hint?: string }) {
+function Field({ label, value, onCommit, hint }: { label: string; value: number; onCommit: (v: number) => void; hint?: string }) {
+    const { track } = useAnalytics();
     const [displayValue, setDisplayValue] = useState<string>(() => (value === 0 ? "" : value.toString()));
     return (
       <div style={{ display: "grid", gap: 8 }}>
@@ -59,6 +46,22 @@ export default function ZakatClient() {
       </div>
     );
   }
+
+
+export default function ZakatClient() {
+  const { track } = useAnalytics();
+  const [nisab, setNisab] = useState<number>(50000);
+  const [useSilverNisabHint, setUseSilverNisabHint] = useState(true);
+  const [f, setF] = useState<MoneyFields>({ cash: 0, bank: 0, gold: 0, silver: 0, investments: 0, businessAssets: 0, receivables: 0, otherAssets: 0, debtsDue: 0 });
+
+  const totals = useMemo(() => {
+    const assets = f.cash + f.bank + f.gold + f.silver + f.investments + f.businessAssets + f.receivables + f.otherAssets;
+    const net = Math.max(0, assets - f.debtsDue);
+    const zakatable = net >= nisab;
+    const zakatDue = zakatable ? net * 0.025 : 0;
+    return { assets, net, zakatable, zakatDue };
+  }, [f, nisab]);
+
 
   return (
     <main style={pageStyle} className="interior-page">

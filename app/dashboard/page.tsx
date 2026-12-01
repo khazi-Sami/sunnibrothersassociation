@@ -25,6 +25,8 @@ export default async function DashboardPage() {
     prisma.class.findFirst({ where: { status: "SCHEDULED", scheduledAt: { gte: new Date() }, course: { enrollments: { some: { studentId: session.user.id } } } }, orderBy: { scheduledAt: "asc" }, select: { id: true, title: true, scheduledAt: true, classType: true } }),
     prisma.studentProfile.findUnique({ where: { userId: session.user.id }, select: { fullName: true } }),
   ]);
+  const liveClass = await prisma.class.findFirst({ where: { status: "LIVE", ...(teacher ? { teacherId: session.user.id } : { course: { enrollments: { some: { studentId: session.user.id } } } }) }, orderBy: { scheduledAt: "asc" }, select: { id: true, title: true } });
+  const recentTutorial = teacher ? null : await prisma.tutorialProgress.findFirst({ where: { studentId: session.user.id, completed: false, recording: { class: { course: { enrollments: { some: { studentId: session.user.id } } } } } }, orderBy: { updatedAt: "desc" }, select: { recording: { select: { id: true, title: true } } } });
   const displayName = profile?.fullName || session.user.name || "there";
 
   return (
@@ -36,15 +38,27 @@ export default async function DashboardPage() {
           <span className="dashboard-role">{teacher ? "Teacher" : "Student"}</span>
         </header>
 
+        <section className="interior-panel" style={{ marginBottom: 20 }}>
+          <div className="site-section-label">{liveClass ? "Live now" : teacher ? "Teaching tools" : "Continue learning"}</div>
+          <h2>{liveClass ? liveClass.title : teacher ? "Ready to teach?" : "Your learning, all in one place"}</h2>
+          <p>{liveClass ? "Your classroom is open." : teacher ? "Schedule a class or open your teaching workspace." : "Explore your courses and upcoming classes."}</p>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
+            <Link className="site-btn-primary" href={liveClass ? `/education/live/${liveClass.id}` : "/education"}>{liveClass ? teacher ? "Open classroom" : "Join class" : teacher ? "Go to classes" : "Continue learning"}</Link>
+            {teacher && nextClass && !liveClass && <Link className="site-btn-primary" href={`/education/live/${nextClass.id}`}>Go live</Link>}
+            {teacher && <Link className="site-btn-secondary" href="/education?action=schedule">Schedule class</Link>}
+          </div>
+        </section>
+        {recentTutorial && <section className="interior-panel" style={{ marginBottom: 20 }}><div className="site-section-label">Continue learning</div><h2>{recentTutorial.recording.title}</h2><Link className="site-btn-secondary" href={`/education/recordings/${recentTutorial.recording.id}`}>Continue tutorial</Link></section>}
         <section className="dashboard-grid" aria-label="Dashboard destinations">
           <Link href="/education" className="dashboard-card"><span><GraduationCap size={20} /></span><div><h2>{teacher ? "My courses & classes" : "My courses"}</h2><p>{courseCount} course(s) · {classCount} upcoming/managed class(es).</p></div><ArrowUpRight size={18} /></Link>
           <Link href="/quran" className="dashboard-card"><span><BookOpenText size={20} /></span><div><h2>Quran</h2><p>Return to the Surah reader.</p></div><ArrowUpRight size={18} /></Link>
           <Link href="/calendar" className="dashboard-card"><span><LayoutDashboard size={20} /></span><div><h2>Calendar</h2><p>{teacher ? "View your teaching schedule." : "View classes from your enrolled courses."}</p></div><ArrowUpRight size={18} /></Link>
-          <Link href="/donation" className="dashboard-card"><span><HeartHandshake size={20} /></span><div><h2>Community support</h2><p>View causes and give with purpose.</p></div><ArrowUpRight size={18} /></Link>
+          <Link href={teacher ? "/teacher/attendance" : "/attendance"} className="dashboard-card"><span><HeartHandshake size={20} /></span><div><h2>Attendance</h2><p>{teacher ? "Manage attendance for your classes." : "View your attendance history."}</p></div><ArrowUpRight size={18} /></Link>
+          <Link href="/education" className="dashboard-card"><span><BookOpenText size={20} /></span><div><h2>Recorded tutorials</h2><p>Find recordings for your courses.</p></div><ArrowUpRight size={18} /></Link>
           {teacher ? <Link href="/profile" className="dashboard-card"><span><LayoutDashboard size={20} /></span><div><h2>My profile</h2><p>Keep your teaching details current.</p></div><ArrowUpRight size={18} /></Link> : null}
         </section>
 
-        <section className="interior-panel" style={{ marginTop: 22 }}><div className="site-section-label">Next step</div>{nextClass ? <><h2>{nextClass.title}</h2><p>{new Date(nextClass.scheduledAt).toLocaleString()} · {nextClass.classType === "GOOGLE_MEET" ? "Google Meet" : "YouTube Live"}</p><Link href={`/education/live/${nextClass.id}`} className="site-btn-primary">{teacher ? "View class" : "Join class"}</Link></> : <><h2>{teacher ? "Create your first class" : "Explore education"}</h2><p>{teacher ? "Schedule a YouTube or Google Meet class for one of your courses." : "Your upcoming classes will appear here."}</p><Link href="/education" className="site-btn-primary">Open education</Link></>}</section>
+        <section className="interior-panel" style={{ marginTop: 22 }}><div className="site-section-label">Next step</div>{nextClass ? <><h2>{nextClass.title}</h2><p>{new Date(nextClass.scheduledAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", timeZoneName: "short" })} · {nextClass.classType === "GOOGLE_MEET" ? "Google Meet" : "YouTube Live"}</p><Link href={`/education/live/${nextClass.id}`} className="site-btn-primary">{teacher ? "View class" : "Join class"}</Link></> : <><h2>{teacher ? "Create your first class" : "Explore education"}</h2><p>{teacher ? "Schedule a YouTube or Google Meet class for one of your courses." : "Your upcoming classes will appear here."}</p><Link href="/education" className="site-btn-primary">Open education</Link></>}</section>
 
         <section className="interior-panel dashboard-account"><div><div className="site-section-label">{teacher ? "My students" : "My learning"}</div><h2>{teacher ? `${studentCount} enrolled student(s)` : `${courseCount} enrolled course(s)`}</h2></div><Link href="/profile" className="site-btn-primary">My profile <ArrowUpRight size={16} /></Link></section>
       </div>

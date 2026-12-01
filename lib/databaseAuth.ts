@@ -5,10 +5,11 @@ import { getPrisma } from "@/lib/prisma";
 export async function getCurrentDatabaseUser() {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) return null;
-  return getPrisma().user.findUnique({
+  const user = await getPrisma().user.findUnique({
     where: { id: session.user.id },
-    select: { id: true, name: true, email: true, role: true, teacherProfile: { select: { status: true } } },
+    select: { id: true, name: true, email: true, role: true, isActive: true, teacherProfile: { select: { status: true } } },
   });
+  return user?.isActive ? user : null;
 }
 
 export function canTeach(user: Awaited<ReturnType<typeof getCurrentDatabaseUser>>) {

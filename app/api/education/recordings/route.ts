@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getCurrentDatabaseUser, canTeach } from "@/lib/databaseAuth";
 import { getPrisma } from "@/lib/prisma";
-import { extractYouTubeVideoId, isYouTubeUrl, normalizeYouTubeWatchUrl } from "@/lib/education/videoLinks";
+import { extractYouTubeVideoId, isYouTubeUrl, isValidYouTubeVideoId, normalizeYouTubeWatchUrl } from "@/lib/education/videoLinks";
 
 export async function GET() {
   const prisma = getPrisma();
@@ -27,7 +27,11 @@ export async function GET() {
     },
   });
 
-  return NextResponse.json({ recordings });
+  return NextResponse.json({ recordings: recordings.map((recording) => {
+    const videoId = recording.youtubeVideoId && isValidYouTubeVideoId(recording.youtubeVideoId)
+      ? recording.youtubeVideoId : extractYouTubeVideoId(recording.videoUrl);
+    return { ...recording, youtubeVideoId: videoId, videoUrl: videoId ? normalizeYouTubeWatchUrl(videoId) : "", thumbnailUrl: null };
+  }) });
 }
 
 export async function POST(req: Request) {
@@ -48,6 +52,9 @@ export async function POST(req: Request) {
   const classId = String(body.classId ?? "").trim();
   const title = String(body.title ?? "").trim();
   const description = String(body.description ?? "").trim() || null;
+  const subject = String(body.subject ?? "").trim() || null;
+  const chapter = String(body.chapter ?? "").trim() || null;
+  if ((subject?.length ?? 0) > 100 || (chapter?.length ?? 0) > 100) return NextResponse.json({ error: "Subject and chapter must be at most 100 characters" }, { status: 400 });
   const videoUrl = String(body.videoUrl ?? "").trim();
   const thumbnailUrl = String(body.thumbnailUrl ?? "").trim() || null;
   const youtubeVideoId = extractYouTubeVideoId(videoUrl);
@@ -82,6 +89,8 @@ export async function POST(req: Request) {
       classId,
       title,
       description,
+      subject,
+      chapter,
       videoUrl: normalizeYouTubeWatchUrl(youtubeVideoId),
       youtubeVideoId,
       thumbnailUrl,

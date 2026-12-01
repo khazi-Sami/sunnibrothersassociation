@@ -1,33 +1,26 @@
 import { NextResponse } from "next/server";
 import bcrypt from "bcrypt";
+import { createHash } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { getPrisma } from "@/lib/prisma";
-
-function getSignupError(err: unknown) {
-  if (err instanceof Prisma.PrismaClientKnownRequestError) {
-    if (err.code === "P1001") {
-      const databaseHost = err.meta?.database_host;
-      const host = typeof databaseHost === "string" ? ` at ${databaseHost}` : "";
-
-      return {
-        message: `Can't reach database server${host}. Please make sure your database server is running.`,
-        status: 503,
-      };
-    }
-
-    return { message: err.message, status: 500 };
-  }
-
-  if (err instanceof Error) {
-    return { message: err.message, status: 500 };
-  }
-
-  return { message: "Signup failed", status: 500 };
-}
 
 export async function POST(req: Request) {
   try {
     const prisma = getPrisma();
+    // Vercel supplies this header; never trust client-supplied forwarding headers on other hosts.
+    const ip = process.env.VERCEL ? req.headers.get("x-real-ip") : null;
+    if (process.env.NODE_ENV === "production" && (!process.env.VERCEL || !ip)) {
+      return NextResponse.json({ error: "Signup is temporarily unavailable" }, { status: 503 });
+    }
+    const key = createHash("sha256").update(ip || "local").digest("hex");
+    const [limit] = await prisma.$queryRaw<{ attempts: number }[]>`
+      INSERT INTO "SignupRateLimit" ("key", "attempts", "expiresAt")
+      VALUES (${key}, 1, NOW() + INTERVAL '15 minutes')
+      ON CONFLICT ("key") DO UPDATE SET
+        "attempts" = CASE WHEN "SignupRateLimit"."expiresAt" <= NOW() THEN 1 ELSE "SignupRateLimit"."attempts" + 1 END,
+        "expiresAt" = CASE WHEN "SignupRateLimit"."expiresAt" <= NOW() THEN NOW() + INTERVAL '15 minutes' ELSE "SignupRateLimit"."expiresAt" END
+      RETURNING "attempts"`;
+    if (limit.attempts > 10) return NextResponse.json({ error: "Too many signup attempts. Please try again later." }, { status: 429 });
     const body = await req.json().catch(() => null);
     if (!body) {
       return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
@@ -37,9 +30,9 @@ export async function POST(req: Request) {
     const email = (body.email ?? "").toString().trim().toLowerCase();
     const password = (body.password ?? "").toString();
 
-    if (!email || !password) {
+    if (!name || name.length > 100 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254 || !password || Buffer.byteLength(password, "utf8") > 72) {
       return NextResponse.json(
-        { error: "Email and password are required" },
+        { error: "Enter a valid name, email and password" },
         { status: 400 }
       );
     }
@@ -59,13 +52,13 @@ export async function POST(req: Request) {
     const hash = await bcrypt.hash(password, 10);
 
     await prisma.user.create({
-      data: { name: name || null, email, password: hash, role: "STUDENT" },
+      data: { name, email, password: hash, role: "STUDENT" },
     });
 
     return NextResponse.json({ ok: true }, { status: 201 });
   } catch (err) {
     console.error("SIGNUP_ERROR:", err);
-    const { message, status } = getSignupError(err);
-    return NextResponse.json({ error: message }, { status });
+    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") return NextResponse.json({ error: "Email already used" }, { status: 409 });
+    return NextResponse.json({ error: "Unable to create account. Please try again." }, { status: 500 });
   }
 }

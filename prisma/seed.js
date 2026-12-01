@@ -1,99 +1,41 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
-const { PrismaClient, ClassType, Role } = require("@prisma/client");
-const bcrypt = require("bcrypt");
-
-const prisma = new PrismaClient();
+const { PrismaClient } = require('@prisma/client');
+const bcrypt = require('bcrypt');
+const { PrismaPg } = require('@prisma/adapter-pg');
 
 async function main() {
-  if (process.env.NODE_ENV === "production") throw new Error("Demo seed is disabled in production");
-  const teacherEmail = process.env.DEMO_TEACHER_EMAIL;
-  const studentEmail = process.env.DEMO_STUDENT_EMAIL;
-  const demoPassword = process.env.DEMO_PASSWORD;
-  if (!teacherEmail || !studentEmail || !demoPassword) throw new Error("Set DEMO_TEACHER_EMAIL, DEMO_STUDENT_EMAIL, and DEMO_PASSWORD locally before running the demo seed");
-  const passwordHash = await bcrypt.hash(demoPassword, 10);
-
-  const teacher = await prisma.user.upsert({
-    where: { email: teacherEmail },
-    update: { name: "Teacher One", role: Role.TEACHER },
-    create: {
-      name: "Teacher One",
-      email: teacherEmail,
-      password: passwordHash,
-      role: Role.TEACHER,
-    },
-  });
-
-  const student = await prisma.user.upsert({
-    where: { email: studentEmail },
-    update: { name: "Student One", role: Role.STUDENT },
-    create: {
-      name: "Student One",
-      email: studentEmail,
-      password: passwordHash,
-      role: Role.STUDENT,
-    },
-  });
-
-  const course = await prisma.course.upsert({
-    where: { id: "demo-live-course" },
-    update: {
-      title: "Fiqh Essentials",
-      description: "Foundational weekly live class covering basic Islamic jurisprudence.",
-      teacherId: teacher.id,
-    },
-    create: {
-      id: "demo-live-course",
-      title: "Fiqh Essentials",
-      description: "Foundational weekly live class covering basic Islamic jurisprudence.",
-      teacherId: teacher.id,
-    },
-  });
-
-  await prisma.enrollment.upsert({
-    where: { studentId_courseId: { studentId: student.id, courseId: course.id } },
-    update: {},
-    create: { studentId: student.id, courseId: course.id },
-  });
-
-  const startAt = new Date(Date.now() + 30 * 60 * 1000);
-
-  await prisma.class.upsert({
-    where: { id: "demo-live-intro-session" },
-    update: {
-      title: "Live Intro Session",
-      description: "Demo class for Google Meet flow testing.",
-      classType: ClassType.GOOGLE_MEET,
-      youtubeVideoId: null,
-      googleMeetUrl: "https://meet.google.com/abc-defg-hij",
-      scheduledAt: startAt,
-      durationMinutes: 60,
-      status: "SCHEDULED",
-      teacherId: teacher.id,
-      courseId: course.id,
-    },
-    create: {
-      id: "demo-live-intro-session",
-      title: "Live Intro Session",
-      description: "Demo class for Google Meet flow testing.",
-      classType: ClassType.GOOGLE_MEET,
-      youtubeVideoId: null,
-      googleMeetUrl: "https://meet.google.com/abc-defg-hij",
-      scheduledAt: startAt,
-      durationMinutes: 60,
-      status: "SCHEDULED",
-      teacherId: teacher.id,
-      courseId: course.id,
-    },
-  });
-
-  console.log("Local demo seed complete");
+  if (process.env.NODE_ENV === 'production' || process.env.VERCEL) throw new Error('Demo seed is disabled on Vercel and in production');
+  if (!process.env.DATABASE_URL) throw new Error('Set DATABASE_URL to an isolated local demo database');
+  const url = new URL(process.env.DATABASE_URL);
+  if (!['localhost', '127.0.0.1', '::1', '[::1]'].includes(url.hostname) || !url.pathname.endsWith('_demo')) throw new Error('Demo seed requires a local PostgreSQL database with a name ending in _demo');
+  const password = process.env.DEMO_PASSWORD;
+  if (!password || password.length < 12 || Buffer.byteLength(password, 'utf8') > 72) throw new Error('Set DEMO_PASSWORD to a local password of at least 12 characters');
+  const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }) });
+  try {
+    const hash = await bcrypt.hash(password, 12);
+    const users = {};
+    for (const [role, count] of [['ADMIN', 2], ['TEACHER', 3], ['STUDENT', 5]]) {
+      users[role] = [];
+      for (let i = 1; i <= count; i++) {
+        const email = `${role.toLowerCase()}${i}@example.test`;
+        const existing = await prisma.user.findUnique({ where: { email } });
+        if (existing && existing.role !== role) throw new Error(`Demo email ${email} already has a different role`);
+        const user = await prisma.user.upsert({ where: { email }, update: {}, create: { email, name: `Demo ${role.toLowerCase()} ${i}`, role, password: hash } });
+        if (role === 'TEACHER') await prisma.teacherProfile.upsert({ where: { userId: user.id }, update: {}, create: { userId: user.id, fullName: user.name, status: 'ACTIVE' } });
+        users[role].push(user);
+      }
+    }
+    for (let i = 0; i < 4; i++) {
+      const teacher = users.TEACHER[i % 3];
+      const course = await prisma.course.upsert({ where: { id: `demo-course-${i}` }, update: {}, create: { id: `demo-course-${i}`, title: ['Algebra Basics', 'Mathematics Practice', 'Learning Foundations', 'Study Skills'][i], teacherId: teacher.id } });
+      for (const student of users.STUDENT) await prisma.enrollment.upsert({ where: { studentId_courseId: { studentId: student.id, courseId: course.id } }, update: {}, create: { studentId: student.id, courseId: course.id } });
+      for (const [kind, offset, status] of [['upcoming', 7, 'SCHEDULED'], ['completed', -7, 'ENDED']]) {
+        const classId = `demo-${kind}-${i}`;
+        await prisma.class.upsert({ where: { id: classId }, update: {}, create: { id: classId, title: `${course.title} ${kind}`, courseId: course.id, teacherId: teacher.id, scheduledAt: new Date(Date.now() + offset * 86400000), status, classType: 'YOUTUBE_LIVE', youtubeVideoId: 'vDqOoI-4Z6M' } });
+        if (kind === 'completed') await prisma.recording.upsert({ where: { id: `demo-recording-${i}` }, update: {}, create: { id: `demo-recording-${i}`, classId, title: `${course.title} recording`, videoUrl: 'https://www.youtube.com/watch?v=vDqOoI-4Z6M', youtubeVideoId: 'vDqOoI-4Z6M', createdById: teacher.id } });
+      }
+    }
+    console.log('Demo accounts: admin1–2@example.test, teacher1–3@example.test, student1–5@example.test. Password: the DEMO_PASSWORD you supplied. Existing passwords are unchanged.');
+  } finally { await prisma.$disconnect(); }
 }
-
-main()
-  .catch((e) => {
-    console.error(e);
-    process.exit(1);
-  })
-  .finally(async () => {
-    await prisma.$disconnect();
-  });
+main().catch(error => { console.error(error.message); process.exitCode = 1; });

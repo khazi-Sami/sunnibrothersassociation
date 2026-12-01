@@ -23,9 +23,10 @@ export const authOptions: NextAuthOptions = {
 
         const prisma = getPrisma();
         const user = await prisma.user.findUnique({
-          where: { email: credentials.email },
+          where: { email: credentials.email.trim().toLowerCase() },
+          include: { teacherProfile: { select: { status: true } } },
         });
-        if (!user) return null;
+        if (!user || !user.isActive || (user.role === "TEACHER" && user.teacherProfile?.status === "INACTIVE")) return null;
 
         const ok = await bcrypt.compare(credentials.password, user.password);
         if (!ok) return null;
@@ -43,6 +44,10 @@ export const authOptions: NextAuthOptions = {
           token.role = role;
         }
       }
+      if (typeof token.id !== "string") throw new Error("Invalid session");
+      const current = await getPrisma().user.findUnique({ where: { id: token.id }, select: { role: true, isActive: true, teacherProfile: { select: { status: true } } } });
+      if (!current || !current.isActive || (current.role === "TEACHER" && current.teacherProfile?.status === "INACTIVE")) throw new Error("Account unavailable");
+      token.role = current.role;
       return token;
     },
     async session({ session, token }) {

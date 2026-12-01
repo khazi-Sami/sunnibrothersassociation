@@ -4,8 +4,6 @@ generator client {
 
 datasource db {
   provider  = "postgresql"
-  url       = env("DATABASE_URL")
-  directUrl = env("DIRECT_URL")
 }
 
 enum Role {
@@ -20,9 +18,11 @@ model User {
   email              String            @unique
   password           String
   role               Role              @default(STUDENT)
+  isActive           Boolean           @default(true)
   coursesTaught      Course[]          @relation("TeacherCourses")
   enrollments        Enrollment[]
   classesTaught      Class[]           @relation("TeacherClasses")
+  tutorialProgress   TutorialProgress[]
   recordingsUploaded Recording[]       @relation("UserRecordings")
   classAttendances   ClassAttendance[] @relation("StudentClassAttendance")
   attendanceMarks    ClassAttendance[] @relation("AttendanceMarkers")
@@ -303,6 +303,9 @@ model Class {
 }
 
 model Recording {
+  subject        String?
+  chapter        String?
+  progress       TutorialProgress[]
   id             String   @id @default(cuid())
   classId        String
   class          Class    @relation(fields: [classId], references: [id], onDelete: Cascade)
@@ -386,4 +389,23 @@ model AnalyticsEvent {
   @@index([eventName, occurredAt])
   @@index([path, occurredAt])
   @@index([sessionId, occurredAt])
+}
+
+model SignupRateLimit {
+  key       String   @id
+  attempts  Int      @default(1)
+  expiresAt DateTime
+
+  @@index([expiresAt])
+}
+
+model TutorialProgress {
+  studentId   String
+  recordingId String
+  completed   Boolean  @default(false)
+  updatedAt   DateTime @updatedAt
+  student     User     @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  recording   Recording @relation(fields: [recordingId], references: [id], onDelete: Cascade)
+  @@id([studentId, recordingId])
+  @@index([studentId, updatedAt])
 }

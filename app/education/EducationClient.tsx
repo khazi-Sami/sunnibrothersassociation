@@ -4,6 +4,7 @@ import Link from "next/link";
 import { BookOpenCheck, CalendarDays, CirclePlay, Pencil, Radio, Settings2, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAnalytics } from "@/app/components/AnalyticsProvider";
+import { extractYouTubeVideoId } from "@/lib/education/videoLinks";
 import { SbaConfirmDialog } from "@/app/components/sba/SbaUi";
 
 type Role = "ADMIN" | "TEACHER" | "STUDENT";
@@ -13,7 +14,7 @@ type ClassLifecycleAction = "start" | "end" | "cancel";
 type CourseItem = { id: string; title: string; description: string | null; teacher: { id: string; name: string | null; email: string }; isEnrolled?: boolean };
 type TeacherItem = { id: string; name: string | null; email: string };
 type ClassItem = { id: string; title: string; description: string | null; scheduledAt: string; durationMinutes: number; status: ClassStatus; classType: ClassType; youtubeVideoId: string | null; googleMeetUrl: string | null; teacher: { name: string | null; email: string }; course: { id: string; title: string } };
-type RecordingItem = { id: string; title: string; description: string | null; videoUrl: string; youtubeVideoId: string | null; thumbnailUrl: string | null; createdAt: string; class: { id: string; title: string; scheduledAt: string; course: { id: string; title: string } }; createdBy: { name: string | null; email: string } };
+type RecordingItem = { subject: string | null; chapter: string | null; id: string; title: string; description: string | null; videoUrl: string; youtubeVideoId: string | null; thumbnailUrl: string | null; createdAt: string; class: { id: string; title: string; scheduledAt: string; course: { id: string; title: string } }; createdBy: { name: string | null; email: string } };
 
 const classTypeLabels: Record<ClassType, { title: string; platform: string; description: string }> = {
   YOUTUBE_LIVE: {
@@ -28,7 +29,7 @@ const classTypeLabels: Record<ClassType, { title: string; platform: string; desc
   },
 };
 
-export default function EducationClient({ role }: { role: Role }) {
+export default function EducationClient({ role, initialAction }: { role: Role; initialAction?: string }) {
   const { track } = useAnalytics();
   const canManageClasses = role === "TEACHER" || role === "ADMIN";
   const [courses, setCourses] = useState<CourseItem[]>([]);
@@ -55,11 +56,13 @@ export default function EducationClient({ role }: { role: Role }) {
   const [scheduling, setScheduling] = useState(false);
   const [classActionBusy, setClassActionBusy] = useState<string | null>(null);
   const [selectedClassId, setSelectedClassId] = useState("");
+  const [recordingSubject, setRecordingSubject] = useState("");
+  const [recordingChapter, setRecordingChapter] = useState("");
   const [recordingTitle, setRecordingTitle] = useState("");
   const [recordingDescription, setRecordingDescription] = useState("");
   const [videoUrl, setVideoUrl] = useState("");
   const [uploadingRecording, setUploadingRecording] = useState(false);
-  const [managerPanel, setManagerPanel] = useState<"course" | "class" | "recording" | null>(null);
+  const [managerPanel, setManagerPanel] = useState<"course" | "class" | "recording" | null>(role !== "STUDENT" && initialAction === "schedule" ? "class" : null);
   const [deleteTarget, setDeleteTarget] = useState<{ type: "course" | "class"; id: string; title: string } | null>(null);
   const [deleting, setDeleting] = useState(false);
 
@@ -105,7 +108,8 @@ export default function EducationClient({ role }: { role: Role }) {
   }, []);
 
   useEffect(() => {
-    loadData();
+    const timer = window.setTimeout(() => { void loadData(); }, 0);
+    return () => window.clearTimeout(timer);
   }, [loadData]);
 
   useEffect(() => {
@@ -260,7 +264,7 @@ export default function EducationClient({ role }: { role: Role }) {
       const res = await fetch("/api/education/recordings", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ classId: selectedClassId, title: recordingTitle, description: recordingDescription, videoUrl: finalVideoUrl }),
+        body: JSON.stringify({ classId: selectedClassId, title: recordingTitle, description: recordingDescription, subject: recordingSubject, chapter: recordingChapter, videoUrl: finalVideoUrl }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data?.error ?? "Unable to add recording");
@@ -378,7 +382,7 @@ export default function EducationClient({ role }: { role: Role }) {
                     <input type="date" value={classDate} min={toDateInputValue(new Date())} onChange={(e) => setClassDate(e.target.value)} required style={inputStyle} />
                   </label>
                   <label style={fieldStyle}>
-                    <span style={fieldLabelStyle}>Time</span>
+                    <span style={fieldLabelStyle}>Time (India Standard Time)</span>
                     <input type="time" value={classTime} onChange={(e) => setClassTime(e.target.value)} required style={inputStyle} />
                   </label>
                   <label style={fieldStyle}>
@@ -405,7 +409,10 @@ export default function EducationClient({ role }: { role: Role }) {
                     <span style={fieldLabelStyle}>YouTube Live URL</span>
                     <input value={youtubeLiveUrl} onChange={(e) => setYoutubeLiveUrl(e.target.value)} required placeholder="https://youtube.com/live/VIDEO_ID" style={inputStyle} />
                     <span style={helpTextStyle}>Create your live stream on YouTube and paste the YouTube Live URL here.</span>
-                    <span style={helpTextStyle}>OBS is optional. You can use OBS with YouTube if you need advanced camera, screen, presentation or branding controls.</span>
+                    <span style={helpTextStyle}>Start your broadcast in YouTube Studio separately, then start the classroom on SBA. Unlisted videos can be shared outside SBA.</span>
+                    <a href="https://studio.youtube.com/" target="_blank" rel="noopener noreferrer">Open YouTube Studio</a>
+                    {youtubeLiveUrl && !extractYouTubeVideoId(youtubeLiveUrl) ? <span role="alert" style={{ color: "#991b1b" }}>Enter a valid YouTube watch, live, or short URL.</span> : null}
+                    {extractYouTubeVideoId(youtubeLiveUrl) ? <><span style={helpTextStyle}>Video link recognized. Availability and embedding depend on YouTube settings.</span><iframe title="YouTube video preview" src={`https://www.youtube.com/embed/${extractYouTubeVideoId(youtubeLiveUrl)}`} style={{ width: "100%", aspectRatio: "16 / 9", border: 0 }} allowFullScreen /></> : null}
                   </label>
                 ) : (
                   <label style={fieldStyle}>
@@ -431,6 +438,8 @@ export default function EducationClient({ role }: { role: Role }) {
                   {teacherClasses.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
                 </select>
                 <input value={recordingTitle} onChange={(e) => setRecordingTitle(e.target.value)} required placeholder="Recording title" style={inputStyle} />
+                <label>Subject (optional)<input maxLength={100} value={recordingSubject} onChange={e => setRecordingSubject(e.target.value)} style={inputStyle} /></label>
+                <label>Chapter (optional)<input maxLength={100} value={recordingChapter} onChange={e => setRecordingChapter(e.target.value)} style={inputStyle} /></label>
                 <textarea rows={2} value={recordingDescription} onChange={(e) => setRecordingDescription(e.target.value)} placeholder="Description" style={inputStyle} />
                 <input value={videoUrl} onChange={(e) => setVideoUrl(e.target.value)} placeholder="YouTube recording URL" style={inputStyle} />
                 <button type="submit" disabled={uploadingRecording} style={primaryButton}>{uploadingRecording ? "Saving..." : "Save Recording"}</button>
@@ -546,15 +555,13 @@ export default function EducationClient({ role }: { role: Role }) {
                         allowFullScreen
                         style={{ width: "100%", height: "100%", border: 0, display: "block" }}
                       />
-                    ) : rec.videoUrl.match(/\.(mp4|webm|ogg)$/i) || rec.videoUrl.startsWith("/uploads/") ? (
-                      <video src={rec.videoUrl} controls style={{ width: "100%", height: "100%", objectFit: "cover" }} />
                     ) : (
-                      <div style={{ display: "flex", alignItems: "center", justifyContent: "center", width: "100%", height: "100%", color: "#7a8a83" }}>External recording link</div>
+                      <div style={{ display: "flex", alignItems: "center", justifyContent: "center", width: "100%", height: "100%", color: "#7a8a83" }}>Recording unavailable</div>
                     )}
                   </div>
                   <h3 style={{ marginTop: 14, fontSize: 24, lineHeight: 1.04, color: "#173127", fontFamily: "var(--font-playfair), Georgia, serif" }}>{rec.title}</h3>
                   <p style={{ marginTop: 8, color: "#586a62", lineHeight: 1.7 }}>{rec.description || "No description"}</p>
-                  <p style={{ marginTop: 10, color: "#7a8a83", fontSize: 14 }}>Class: {rec.class.title}</p>
+                  <p style={{ marginTop: 10, color: "#7a8a83", fontSize: 14 }}>Course: {rec.class.course.title} · {rec.subject || "General"} · {rec.chapter || rec.class.title}</p>
                   <Link href={`/education/recordings/${rec.id}`} onClick={() => track("recording_viewed", { resourceId: rec.id, metadata: { resourceType: "recording" } })} style={{ ...primaryButton, marginTop: 14, display: "inline-flex" }}>Open Recording</Link>
                 </article>
               ))}
@@ -580,25 +587,21 @@ export default function EducationClient({ role }: { role: Role }) {
 
 function buildScheduledAtIso(dateValue: string, timeValue: string): string | null {
   if (!dateValue || !timeValue) return null;
-  const scheduledAt = new Date(`${dateValue}T${timeValue}`);
+  const scheduledAt = new Date(`${dateValue}T${timeValue}:00+05:30`);
   return Number.isNaN(scheduledAt.getTime()) ? null : scheduledAt.toISOString();
 }
 
 function toLocalDateTimeParts(value: string): { date: string; time: string } {
-  const date = new Date(value);
-  return {
-    date: toDateInputValue(date),
-    time: `${pad2(date.getHours())}:${pad2(date.getMinutes())}`,
-  };
+  const india = new Date(new Date(value).getTime() + 330 * 60000);
+  return { date: india.toISOString().slice(0, 10), time: india.toISOString().slice(11, 16) };
 }
 
 function toDateInputValue(date: Date): string {
-  return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
+  return new Date(date.getTime() + 330 * 60000).toISOString().slice(0, 10);
 }
 
 function formatClassDateTime(value: string): string {
-  const date = new Date(value);
-  return date.toLocaleString(undefined, { weekday: "long", hour: "numeric", minute: "2-digit", month: "short", day: "numeric" });
+  return new Date(value).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", timeZoneName: "short", weekday: "long", hour: "numeric", minute: "2-digit", month: "short", day: "numeric" });
 }
 
 function formatStatus(status: ClassStatus): string {
@@ -626,10 +629,6 @@ function getClassMediaError(klass: Pick<ClassItem, "classType" | "youtubeVideoId
     return "Google Meet classes need a Meet URL before they can start.";
   }
   return null;
-}
-
-function pad2(value: number): string {
-  return String(value).padStart(2, "0");
 }
 
 function classTypeOptionStyle(active: boolean): React.CSSProperties {

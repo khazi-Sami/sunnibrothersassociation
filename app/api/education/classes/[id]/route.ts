@@ -3,6 +3,7 @@ import { getCurrentDatabaseUser, canTeach } from "@/lib/databaseAuth";
 import { getPrisma } from "@/lib/prisma";
 import { autoExpireClassIfNeeded } from "@/lib/education/liveClasses";
 import { parseClassMediaInput } from "@/lib/education/videoLinks";
+import { mayRevealMeetUrl } from "@/lib/education/access";
 
 export async function GET(_: Request, { params }: { params: Promise<{ id: string }> }) {
   const prisma = getPrisma();
@@ -50,7 +51,7 @@ export async function GET(_: Request, { params }: { params: Promise<{ id: string
       description: klass.description,
       classType: klass.classType,
       youtubeVideoId: klass.youtubeVideoId,
-      googleMeetUrl: klass.googleMeetUrl,
+      googleMeetUrl: mayRevealMeetUrl(isTeacher, isEnrolled, klass.status) ? klass.googleMeetUrl : null,
       status: klass.status,
       scheduledAt: klass.scheduledAt,
       durationMinutes: klass.durationMinutes,
