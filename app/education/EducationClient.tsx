@@ -193,23 +193,6 @@ export default function EducationClient({ role, initialAction }: { role: Role; i
     await loadData();
   }
 
-  async function handleEnroll(courseId: string) {
-    setError(null);
-    try {
-      const res = await fetch("/api/education/enrollments", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ courseId }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok && res.status !== 409) throw new Error(data?.error ?? "Unable to enroll");
-      track("course_enrolled", { resourceId: courseId, metadata: { resourceType: "course" } });
-      await loadData();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Unable to enroll");
-    }
-  }
-
   async function handleSaveClass(e: React.FormEvent) {
     e.preventDefault();
     setScheduling(true);
@@ -481,20 +464,7 @@ export default function EducationClient({ role, initialAction }: { role: Role; i
                   <p style={{ marginTop: 8, color: "#586a62", lineHeight: 1.7 }}>{course.description || "No description"}</p>
                   <p style={{ marginTop: 8, color: "#7a8a83", fontSize: 14 }}>Teacher: {course.teacher.name || course.teacher.email}</p>
                   {canManageClasses ? <div style={{...actionRowStyle,marginTop:12}}><button type="button" style={secondaryButton} onClick={() => beginEditCourse(course)}><Pencil size={15}/> Edit</button>{role === "ADMIN" ? <button type="button" style={dangerButton} onClick={() => setDeleteTarget({type:"course",id:course.id,title:course.title})}><Trash2 size={15}/> Delete</button> : null}</div> : null}
-                  {role === "STUDENT" ? (
-                    <button
-                      onClick={() => handleEnroll(course.id)}
-                      disabled={course.isEnrolled}
-                      style={{
-                        ...primaryButton,
-                        marginTop: 12,
-                        opacity: course.isEnrolled ? 0.7 : 1,
-                        cursor: course.isEnrolled ? "not-allowed" : "pointer",
-                      }}
-                    >
-                      {course.isEnrolled ? "Enrolled" : "Enroll"}
-                    </button>
-                  ) : null}
+                  {role === "STUDENT" && <p style={{ marginTop: 12 }}>{course.isEnrolled ? "Enrolled" : "Contact the academy to request enrollment."}</p>}
                 </div>
               ))}
             </div>

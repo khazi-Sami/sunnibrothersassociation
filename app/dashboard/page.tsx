@@ -10,6 +10,7 @@ export default async function DashboardPage() {
   const session = await getServerSession(authOptions);
 
   if (!session) redirect("/login");
+  if (session.user.role === "STUDENT" && session.user.studentStatus !== "ACTIVE") redirect("/account-status");
   if (session.user.role === "ADMIN") redirect("/admin");
   const prisma = getPrisma();
   const teacher = session.user.role === "TEACHER";
@@ -30,6 +31,9 @@ export default async function DashboardPage() {
   const recentTutorial = teacher ? null : await prisma.tutorialProgress.findFirst({ where: { studentId: session.user.id, completed: false, recording: { class: { ...studentSessionScope(session.user.id) } } }, orderBy: { updatedAt: "desc" }, select: { recording: { select: { id: true, title: true } } } });
   const interactiveSessions = await prisma.class.findMany({ where: { classType: "GOOGLE_MEET", status: { in: ["SCHEDULED", "LIVE"] }, ...(teacher ? { teacherId: session.user.id } : studentSessionScope(session.user.id)) }, orderBy: { scheduledAt: "asc" }, take: 6, select: { id: true, title: true, subject: true, scheduledAt: true, durationMinutes: true, status: true, sessionType: true } });
   const displayName = profile?.fullName || session.user.name || "there";
+  const studentAccount = teacher ? null : await prisma.user.findUnique({ where: { id: session.user.id }, select: { studentNumber: true, studentProfile: { select: { fullName: true, phone: true, city: true, schoolOrCollege: true, gradeOrClass: true, learningGoal: true } } } });
+  const fields = studentAccount?.studentProfile ? Object.values(studentAccount.studentProfile) : [];
+  const completion = Math.round(fields.filter(Boolean).length / 6 * 100);
 
   return (
     <main className="interior-page dashboard-page">
@@ -37,7 +41,7 @@ export default async function DashboardPage() {
         <header className="dashboard-intro">
           <div className="dashboard-intro__icon"><LayoutDashboard size={21} /></div>
           <div><div className="site-section-label">{teacher ? "Teaching workspace" : "Learning workspace"}</div><h1>Hello, {displayName}.</h1><p>{teacher ? "Keep your courses and live classes moving." : "Continue your learning journey with SBA."}</p></div>
-          <span className="dashboard-role">{teacher ? "Teacher" : "Student"}</span>
+          <span className="dashboard-role">{teacher ? "Teacher" : `Student · ${studentAccount?.studentNumber || "ID not assigned"}`}</span>
         </header>
 
         <section className="interior-panel" style={{ marginBottom: 20 }}>
@@ -58,7 +62,7 @@ export default async function DashboardPage() {
           <Link href="/calendar" className="dashboard-card"><span><LayoutDashboard size={20} /></span><div><h2>Calendar</h2><p>{teacher ? "View your teaching schedule." : "View classes from your enrolled courses."}</p></div><ArrowUpRight size={18} /></Link>
           <Link href={teacher ? "/teacher/attendance" : "/attendance"} className="dashboard-card"><span><HeartHandshake size={20} /></span><div><h2>Attendance</h2><p>{teacher ? "Manage attendance for your classes." : "View your attendance history."}</p></div><ArrowUpRight size={18} /></Link>
           <Link href="/education" className="dashboard-card"><span><BookOpenText size={20} /></span><div><h2>Recorded tutorials</h2><p>Find recordings for your courses.</p></div><ArrowUpRight size={18} /></Link>
-          {teacher ? <Link href="/profile" className="dashboard-card"><span><LayoutDashboard size={20} /></span><div><h2>My profile</h2><p>Keep your teaching details current.</p></div><ArrowUpRight size={18} /></Link> : null}
+          <Link href="/profile" className="dashboard-card"><span><LayoutDashboard size={20} /></span><div><h2>My profile</h2><p>{teacher ? "Keep your teaching details current." : `Profile ${completion}% complete · optional details`}</p></div><ArrowUpRight size={18} /></Link>
         </section>
 
         <section className="interior-panel" style={{ marginTop: 22 }}><div className="site-section-label">Next step</div>{nextClass ? <><h2>{nextClass.title}</h2><p>{new Date(nextClass.scheduledAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", timeZoneName: "short" })} · {nextClass.classType === "GOOGLE_MEET" ? "Google Meet" : "YouTube Live"}</p><Link href={`/education/live/${nextClass.id}`} className="site-btn-primary">{teacher ? "View class" : "Join class"}</Link></> : <><h2>{teacher ? "Create your first class" : "Explore education"}</h2><p>{teacher ? "Schedule a YouTube or Google Meet class for one of your courses." : "Your upcoming classes will appear here."}</p><Link href="/education" className="site-btn-primary">Open education</Link></>}</section>

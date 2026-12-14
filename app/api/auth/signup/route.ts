@@ -51,8 +51,9 @@ export async function POST(req: Request) {
 
     const hash = await bcrypt.hash(password, 10);
 
-    await prisma.user.create({
-      data: { name, email, password: hash, role: "STUDENT" },
+    await prisma.$transaction(async (tx) => {
+      const student = await tx.user.create({ data: { name, email, password: hash, role: "STUDENT", isActive: false, studentStatus: "PENDING_APPROVAL" } });
+      await tx.adminNotification.create({ data: { type: "STUDENT_REGISTRATION", actorUserId: student.id, title: "Student approval requested", message: `${name} registered and is awaiting approval.`, entityType: "user", entityId: student.id } });
     });
 
     return NextResponse.json({ ok: true }, { status: 201 });

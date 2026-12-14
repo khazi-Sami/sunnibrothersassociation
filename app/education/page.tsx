@@ -10,6 +10,7 @@ export default async function EducationPage({ searchParams }: { searchParams: Pr
     redirect("/login");
   }
 
+  if (session.user.role === "STUDENT" && session.user.studentStatus !== "ACTIVE") redirect("/account-status");
   const { action } = await searchParams;
   return <EducationClient role={session.user.role} initialAction={action} />;
 }

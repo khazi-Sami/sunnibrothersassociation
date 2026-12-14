@@ -10,7 +10,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  if (!["STUDENT", "TEACHER", "ADMIN"].includes(user.role)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  if (!["TEACHER", "ADMIN"].includes(user.role)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
   const body = await req.json().catch(() => null);
   if (!body) {
@@ -27,7 +27,7 @@ export async function POST(req: Request) {
   if (!course) {
     return NextResponse.json({ error: "Course not found" }, { status: 404 });
   }
-  const studentId = user.role === "STUDENT" ? user.id : requestedStudentId;
+  const studentId = requestedStudentId;
   if (!studentId) return NextResponse.json({ error: "studentId is required" }, { status: 400 });
   const student = await prisma.user.findFirst({ where: { id: studentId, role: "STUDENT" }, select: { id: true } });
   if (!student) return NextResponse.json({ error: "Student not found" }, { status: 404 });

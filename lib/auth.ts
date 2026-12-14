@@ -26,7 +26,7 @@ export const authOptions: NextAuthOptions = {
           where: { email: credentials.email.trim().toLowerCase() },
           include: { teacherProfile: { select: { status: true } } },
         });
-        if (!user || !user.isActive || (user.role === "TEACHER" && user.teacherProfile?.status === "INACTIVE")) return null;
+        if (!user || (!user.isActive && !(user.role === "STUDENT" && user.studentStatus !== "ACTIVE")) || (user.role === "TEACHER" && user.teacherProfile?.status === "INACTIVE")) return null;
 
         const ok = await bcrypt.compare(credentials.password, user.password);
         if (!ok) return null;
@@ -45,14 +45,16 @@ export const authOptions: NextAuthOptions = {
         }
       }
       if (typeof token.id !== "string") throw new Error("Invalid session");
-      const current = await getPrisma().user.findUnique({ where: { id: token.id }, select: { role: true, isActive: true, teacherProfile: { select: { status: true } } } });
-      if (!current || !current.isActive || (current.role === "TEACHER" && current.teacherProfile?.status === "INACTIVE")) throw new Error("Account unavailable");
+      const current = await getPrisma().user.findUnique({ where: { id: token.id }, select: { role: true, isActive: true, studentStatus: true, teacherProfile: { select: { status: true } } } });
+      if (!current || (!current.isActive && !(current.role === "STUDENT" && current.studentStatus !== "ACTIVE")) || (current.role === "TEACHER" && current.teacherProfile?.status === "INACTIVE")) throw new Error("Account unavailable");
       token.role = current.role;
+      token.studentStatus = current.studentStatus;
       return token;
     },
     async session({ session, token }) {
       if (session.user) {
         session.user.id = token.id as string;
+        session.user.studentStatus = token.studentStatus;
         if (isAppRole(token.role)) {
           session.user.role = token.role;
         }

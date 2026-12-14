@@ -3,14 +3,20 @@ import bcrypt from "bcrypt";
 import { z } from "zod";
 import { getCurrentDatabaseUser } from "@/lib/databaseAuth";
 import { getPrisma } from "@/lib/prisma";
+import { StudentAccountStatus } from "@prisma/client";
 
 export async function GET(req: Request) {
   const user = await getCurrentDatabaseUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   if (user.role !== "ADMIN") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const query = new URL(req.url).searchParams.get("q")?.trim() ?? "";
-  const students = await getPrisma().user.findMany({ where: { role: "STUDENT", ...(query ? { OR: [{ name: { contains: query, mode: "insensitive" } }, { email: { contains: query, mode: "insensitive" } }] } : {}) }, orderBy: { createdAt: "desc" }, take: 100, select: { id: true, name: true, email: true, isActive: true, createdAt: true, studentProfile: true, enrollments: { include: { course: { select: { id: true, title: true, classes: { select: { id: true, title: true, scheduledAt: true, status: true } } } } } } } });
-  return NextResponse.json({ students });
+  const rawStatus = new URL(req.url).searchParams.get("status");
+  const status = Object.values(StudentAccountStatus).find(value => value === rawStatus);
+  const students = await getPrisma().user.findMany({ where: { role: "STUDENT", ...(status ? { studentStatus: status } : {}), ...(query ? { OR: [{ name: { contains: query, mode: "insensitive" } }, { email: { contains: query, mode: "insensitive" } }, { studentNumber: { contains: query, mode: "insensitive" } }] } : {}) }, orderBy: { createdAt: "desc" }, take: 100, select: { id: true, name: true, email: true, isActive: true, studentStatus: true, studentNumber: true, approvedAt: true, approvedById: true, rejectionReason: true, createdAt: true, studentProfile: true, enrollments: { include: { course: { select: { id: true, title: true, classes: { select: { id: true, title: true, scheduledAt: true, status: true } } } } } } } });
+  const history = await getPrisma().studentStatusHistory.findMany({ where: { studentId: { in: students.map(s => s.id) } }, orderBy: { createdAt: "desc" }, take: 500 });
+  const grouped = await getPrisma().user.groupBy({ by: ["studentStatus"], where: { role: "STUDENT" }, _count: { _all: true } });
+  const counts = Object.fromEntries(grouped.map(g => [g.studentStatus, g._count._all]));
+  return NextResponse.json({ students: students.map(s => ({ ...s, statusHistory: history.filter(h => h.studentId === s.id) })), counts });
 }
 
 const studentSchema = z.object({ id: z.string().optional(), name: z.string().trim().min(2).max(120), email: z.string().email().max(240), password: z.string().min(8).max(128).optional(), phone: z.string().trim().max(30).optional(), schoolOrCollege: z.string().trim().max(160).optional(), gradeOrClass: z.string().trim().max(80).optional(), city: z.string().trim().max(80).optional() });

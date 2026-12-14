@@ -5,6 +5,7 @@ declare module "next-auth" {
   interface Session {
     user: DefaultSession["user"] & {
       id: string;
+      studentStatus?: "PENDING_APPROVAL" | "ACTIVE" | "REJECTED" | "SUSPENDED";
       role: "ADMIN" | "TEACHER" | "STUDENT";
     };
   }
@@ -18,6 +19,7 @@ declare module "next-auth" {
 declare module "next-auth/jwt" {
   interface JWT {
     id?: string;
+    studentStatus?: "PENDING_APPROVAL" | "ACTIVE" | "REJECTED" | "SUSPENDED";
     role?: "ADMIN" | "TEACHER" | "STUDENT";
   }
 }

@@ -12,6 +12,24 @@ enum Role {
   STUDENT
 }
 
+enum StudentAccountStatus {
+  PENDING_APPROVAL
+  ACTIVE
+  REJECTED
+  SUSPENDED
+}
+
+model StudentStatusHistory {
+  id String @id @default(cuid())
+  studentId String
+  actorId String
+  fromStatus StudentAccountStatus
+  toStatus StudentAccountStatus
+  reason String?
+  createdAt DateTime @default(now())
+  @@index([studentId, createdAt])
+}
+
 model User {
   id                 String            @id @default(cuid())
   name               String?
@@ -19,6 +37,11 @@ model User {
   password           String
   role               Role              @default(STUDENT)
   isActive           Boolean           @default(true)
+  studentStatus      StudentAccountStatus @default(ACTIVE)
+  studentNumber      String?           @unique
+  approvedById       String?
+  approvedAt         DateTime?
+  rejectionReason    String?
   coursesTaught      Course[]          @relation("TeacherCourses")
   enrollments        Enrollment[]
   classesTaught      Class[]           @relation("TeacherClasses")
@@ -47,6 +70,13 @@ model StudentProfile {
   userId                String   @unique
   fullName              String
   phone                 String?
+  profileImage          String?
+  address               String?
+  state                 String?
+  country               String?
+  postalCode            String?
+  preferredLanguage     String?
+  guardianRelationship  String?
   dateOfBirth           DateTime?
   schoolOrCollege       String?
   gradeOrClass          String?

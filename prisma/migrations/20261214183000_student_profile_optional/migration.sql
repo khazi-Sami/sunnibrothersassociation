@@ -1,0 +1,1 @@
+ALTER TABLE "StudentProfile" ADD COLUMN "profileImage" TEXT, ADD COLUMN "address" TEXT, ADD COLUMN "state" TEXT, ADD COLUMN "country" TEXT, ADD COLUMN "postalCode" TEXT, ADD COLUMN "preferredLanguage" TEXT, ADD COLUMN "guardianRelationship" TEXT;
