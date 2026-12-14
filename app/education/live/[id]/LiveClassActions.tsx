@@ -51,7 +51,8 @@ export default function LiveClassActions({ classId, classType, status, startDisa
     <section style={panelStyle} className="interior-panel education-interactive-panel">
       <div>
         <div style={smallLabelStyle}>Teacher Controls</div>
-        <h2 style={headingStyle}>Manage live class</h2>
+        <h2 style={headingStyle}>Manage SBA classroom</h2>
+        {classType === "YOUTUBE_LIVE" && <p>Start and end your broadcast separately in YouTube Studio. Classroom status does not indicate broadcast status.</p>}
         <p>{classType === "GOOGLE_MEET" ? "Start the classroom here, then open Google Meet as host. Google controls meeting admission." : "Start your broadcast in YouTube Studio separately. Starting here opens the SBA classroom."}</p>
         {classType === "YOUTUBE_LIVE" && <a href="https://studio.youtube.com/" target="_blank" rel="noopener noreferrer">Open YouTube Studio</a>}
       </div>
@@ -62,13 +63,13 @@ export default function LiveClassActions({ classId, classType, status, startDisa
       <div style={actionsStyle}>
         {status === "SCHEDULED" ? (
           <button type="button" onClick={() => runAction("start")} disabled={startDisabled} style={primaryButtonStyle}>
-            {busyAction === "start" ? "Starting..." : startDisabledReason ? "Add live link first" : "Start Class"}
+            {busyAction === "start" ? "Starting..." : startDisabledReason ? "Add live link first" : "Start SBA classroom"}
           </button>
         ) : null}
 
         {status === "LIVE" ? (
           <button type="button" onClick={() => runAction("end")} disabled={busyAction !== null} style={dangerButtonStyle}>
-            {busyAction === "end" ? "Ending..." : "End Class"}
+            {busyAction === "end" ? "Ending..." : "End SBA classroom"}
           </button>
         ) : null}
 

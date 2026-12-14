@@ -1,3 +1,5 @@
+import YouTubePlayer from "@/app/components/YouTubePlayer";
+import ClassStatusRefresh from "./ClassStatusRefresh";
 import type { CSSProperties } from "react";
 import Link from "next/link";
 import { getServerSession } from "next-auth";
@@ -99,6 +101,7 @@ export default async function StudentLiveClassPage({ params }: PageProps) {
   return (
     <main style={pageStyle} className="interior-page education-detail-page">
       <section style={shellStyle} className="interior-shell education-detail-shell">
+        <ClassStatusRefresh classId={klass.id} status={klass.status} />
         <div style={topBarStyle}>
           <Link href="/education" style={secondaryButtonStyle}>Back to Education</Link>
           <span style={chipStyle}>{type.title}</span>
@@ -141,22 +144,10 @@ export default async function StudentLiveClassPage({ params }: PageProps) {
           <section style={panelStyle} className="interior-panel">
             <div style={liveRowStyle}>
               <LiveBadge />
-              <span style={mutedStyle}>Watch live class</span>
+              <span style={mutedStyle}>Watch class. The YouTube broadcast is managed separately.</span>
             </div>
             {klass.youtubeVideoId ? (
-              <>
-                {/* Unlisted YouTube URLs can be shared outside this app. This page verifies sunnibrothers.com auth/enrollment before rendering, but it is not DRM for the underlying YouTube video. */}
-                <p style={mutedStyle}>If the player is unavailable or embedding is disabled, <a href={`https://www.youtube.com/watch?v=${encodeURIComponent(klass.youtubeVideoId)}`} target="_blank" rel="noopener noreferrer">open YouTube</a> or contact your teacher.</p>
-                <div style={playerWrapStyle}>
-                  <iframe
-                    src={`https://www.youtube.com/embed/${encodeURIComponent(klass.youtubeVideoId)}?autoplay=1&rel=0`}
-                    title={klass.title}
-                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                    allowFullScreen
-                    style={iframeStyle}
-                  />
-                </div>
-              </>
+              <YouTubePlayer videoId={klass.youtubeVideoId} title={klass.title} />
             ) : (
               <p style={errorTextStyle}>This YouTube class is missing a valid video ID.</p>
             )}
@@ -234,7 +225,7 @@ function renderStatusSummary(status: string, scheduledAt: Date) {
     return (
       <div style={liveRowStyle}>
         <LiveBadge />
-        <span style={mutedStyle}>Live now</span>
+        <span style={mutedStyle}>SBA classroom open</span>
       </div>
     );
   }
@@ -271,8 +262,6 @@ const chipStyle: CSSProperties = { borderRadius: 999, padding: "8px 11px", backg
 const liveRowStyle: CSSProperties = { display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", marginTop: 12 };
 const liveBadgeStyle: CSSProperties = { display: "inline-flex", alignItems: "center", gap: 7, borderRadius: 999, padding: "8px 11px", background: "rgba(185,28,28,0.09)", color: "#b91c1c", fontSize: 12, fontWeight: 900 };
 const liveDotStyle: CSSProperties = { width: 8, height: 8, borderRadius: 999, background: "#dc2626", display: "inline-block" };
-const playerWrapStyle: CSSProperties = { position: "relative", width: "100%", aspectRatio: "16 / 9", marginTop: 18, borderRadius: 18, overflow: "hidden", background: "#0f172a" };
-const iframeStyle: CSSProperties = { position: "absolute", inset: 0, width: "100%", height: "100%", border: 0 };
 const primaryButtonStyle: CSSProperties = { width: "fit-content", border: "none", cursor: "pointer", textDecoration: "none", background: "linear-gradient(180deg, #174d37, #123b2c)", color: "white", borderRadius: 999, padding: "13px 18px", fontWeight: 800, fontSize: 15, display: "inline-flex" };
 const secondaryButtonStyle: CSSProperties = { width: "fit-content", border: "1px solid rgba(20,42,31,0.14)", cursor: "pointer", textDecoration: "none", background: "rgba(255,255,255,0.9)", color: "#174d37", borderRadius: 999, padding: "12px 16px", fontWeight: 800, fontSize: 14 };
 const errorTextStyle: CSSProperties = { color: "#991b1b", background: "rgba(153,27,27,0.08)", borderRadius: 14, padding: "12px 14px", marginTop: 16 };

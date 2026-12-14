@@ -1,3 +1,4 @@
+import YouTubePlayer from "@/app/components/YouTubePlayer";
 import type { CSSProperties } from "react";
 import Link from "next/link";
 import { getServerSession } from "next-auth";
@@ -75,22 +76,7 @@ export default async function RecordingPage({ params }: PageProps) {
           <p style={metaStyle}>Teacher: {recording.class.teacher.name || recording.class.teacher.email}</p>
           {recording.description ? <p style={bodyStyle}>{recording.description}</p> : null}
 
-          <div style={mediaWrapStyle}>
-            {videoId ? (
-              <iframe
-                src={`https://www.youtube.com/embed/${encodeURIComponent(videoId)}?rel=0`}
-                title={recording.title}
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                allowFullScreen
-                style={iframeStyle}
-              />
-            ) : (
-              <div style={externalWrapStyle}>
-                <p style={bodyStyle}>This older recording is unavailable. Please contact the administrator.</p>
-              </div>
-            )}
-          </div>
-          {videoId && <p>If the player is unavailable, private, or embedding is disabled, <a href={`https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}`} target="_blank" rel="noopener noreferrer">open the video on YouTube</a> or contact your teacher.</p>}
+          {videoId ? <div style={{ marginTop: 22 }}><YouTubePlayer videoId={videoId} title={recording.title} /></div> : <div style={mediaWrapStyle}><div style={externalWrapStyle}><p style={bodyStyle}>This older recording is unavailable. Please contact the administrator.</p></div></div>}
           {isEnrolledStudent && <TutorialProgress recordingId={recording.id} initialCompleted={progress?.completed ?? false} />}
         </section>
 
@@ -149,7 +135,6 @@ const sectionTitleStyle: CSSProperties = { margin: "8px 0 0", fontSize: 24, colo
 const metaStyle: CSSProperties = { margin: "10px 0 0", color: "#586a62", lineHeight: 1.7 };
 const bodyStyle: CSSProperties = { margin: "14px 0 0", color: "#556860", lineHeight: 1.8 };
 const mediaWrapStyle: CSSProperties = { position: "relative", width: "100%", aspectRatio: "16 / 9", marginTop: 22, borderRadius: 18, overflow: "hidden", background: "#0f172a" };
-const iframeStyle: CSSProperties = { position: "absolute", inset: 0, width: "100%", height: "100%", border: 0 };
 const externalWrapStyle: CSSProperties = { width: "100%", height: "100%", display: "grid", placeItems: "center", alignContent: "center", gap: 12, background: "#eef2ef", padding: 20 };
 const primaryButtonStyle: CSSProperties = { width: "fit-content", border: "none", cursor: "pointer", textDecoration: "none", background: "linear-gradient(180deg, #174d37, #123b2c)", color: "white", borderRadius: 999, padding: "13px 18px", fontWeight: 800, fontSize: 15, display: "inline-flex" };
 const secondaryButtonStyle: CSSProperties = { width: "fit-content", border: "1px solid rgba(20,42,31,0.14)", cursor: "pointer", textDecoration: "none", background: "rgba(255,255,255,0.9)", color: "#174d37", borderRadius: 999, padding: "12px 16px", fontWeight: 800, fontSize: 14 };

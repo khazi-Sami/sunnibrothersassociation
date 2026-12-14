@@ -1,5 +1,7 @@
 "use client";
 
+import YouTubePlayer from "@/app/components/YouTubePlayer";
+
 import Link from "next/link";
 import { BookOpenCheck, CalendarDays, CirclePlay, Pencil, Radio, Settings2, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -426,11 +428,11 @@ export default function EducationClient({ role, initialAction }: { role: Role; i
                   <label style={fieldStyle}>
                     <span style={fieldLabelStyle}>YouTube Live URL</span>
                     <input value={youtubeLiveUrl} onChange={(e) => setYoutubeLiveUrl(e.target.value)} required placeholder="https://youtube.com/live/VIDEO_ID" style={inputStyle} />
-                    <span style={helpTextStyle}>Create your live stream on YouTube and paste the YouTube Live URL here.</span>
+                    <span style={helpTextStyle}>Create your broadcast in <a href="https://studio.youtube.com/" target="_blank" rel="noopener noreferrer">YouTube Studio</a>, then paste its URL here. Starting the SBA classroom does not start the YouTube broadcast.</span>
+                    {extractYouTubeVideoId(youtubeLiveUrl) ? <YouTubePlayer videoId={extractYouTubeVideoId(youtubeLiveUrl)!} title="Broadcast preview" /> : youtubeLiveUrl ? <span style={helpTextStyle}>Enter a valid YouTube URL to preview it.</span> : null}
                     <span style={helpTextStyle}>Start your broadcast in YouTube Studio separately, then start the classroom on SBA. Unlisted videos can be shared outside SBA.</span>
                     <a href="https://studio.youtube.com/" target="_blank" rel="noopener noreferrer">Open YouTube Studio</a>
                     {youtubeLiveUrl && !extractYouTubeVideoId(youtubeLiveUrl) ? <span role="alert" style={{ color: "#991b1b" }}>Enter a valid YouTube watch, live, or short URL.</span> : null}
-                    {extractYouTubeVideoId(youtubeLiveUrl) ? <><span style={helpTextStyle}>Video link recognized. Availability and embedding depend on YouTube settings.</span><iframe title="YouTube video preview" src={`https://www.youtube.com/embed/${extractYouTubeVideoId(youtubeLiveUrl)}`} style={{ width: "100%", aspectRatio: "16 / 9", border: 0 }} allowFullScreen /></> : null}
                   </label>
                 ) : (
                   <label style={fieldStyle}>
@@ -568,19 +570,7 @@ export default function EducationClient({ role, initialAction }: { role: Role; i
             <div style={{ display: "grid", gap: 18, gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", marginTop: 20 }}>
               {recordings.map((rec) => (
                 <article key={rec.id} style={contentCardStyle}>
-                  <div style={{ aspectRatio: "16 / 9", overflow: "hidden", borderRadius: 18, background: "#eef2ef" }}>
-                    {rec.youtubeVideoId ? (
-                      <iframe
-                        src={`https://www.youtube.com/embed/${encodeURIComponent(rec.youtubeVideoId)}`}
-                        title={rec.title}
-                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                        allowFullScreen
-                        style={{ width: "100%", height: "100%", border: 0, display: "block" }}
-                      />
-                    ) : (
-                      <div style={{ display: "flex", alignItems: "center", justifyContent: "center", width: "100%", height: "100%", color: "#7a8a83" }}>Recording unavailable</div>
-                    )}
-                  </div>
+                  {rec.youtubeVideoId || extractYouTubeVideoId(rec.videoUrl) ? <YouTubePlayer videoId={(rec.youtubeVideoId || extractYouTubeVideoId(rec.videoUrl))!} title={rec.title} /> : <div style={{ aspectRatio: "16 / 9", overflow: "hidden", borderRadius: 18, background: "#eef2ef" }}>{rec.videoUrl.match(/\.(mp4|webm|ogg)$/i) || rec.videoUrl.startsWith("/uploads/") ? <video src={rec.videoUrl} controls style={{ width: "100%", height: "100%" }} /> : <p>External recording link</p>}</div>}
                   <h3 style={{ marginTop: 14, fontSize: 24, lineHeight: 1.04, color: "#173127", fontFamily: "var(--font-playfair), Georgia, serif" }}>{rec.title}</h3>
                   <p style={{ marginTop: 8, color: "#586a62", lineHeight: 1.7 }}>{rec.description || "No description"}</p>
                   <p style={{ marginTop: 10, color: "#7a8a83", fontSize: 14 }}>Course: {rec.class.course.title} · {rec.subject || "General"} · {rec.chapter || rec.class.title}</p>

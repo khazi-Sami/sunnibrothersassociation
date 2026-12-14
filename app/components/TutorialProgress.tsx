@@ -15,5 +15,5 @@ export default function TutorialProgress({ recordingId, initialCompleted }: { re
     } catch (e) { setError(e instanceof Error ? e.message : "Could not save progress"); }
     finally { setBusy(false); }
   }
-  return <div><button className="site-btn-secondary" type="button" disabled={busy} onClick={toggle}>{busy ? "Saving…" : completed ? "Mark as not completed" : "Mark tutorial complete"}</button><p>{completed ? "Marked complete" : "Your progress is saved when you open this tutorial."}</p>{error && <p role="alert">{error}</p>}</div>;
+  return <div><button className="site-btn-secondary" type="button" disabled={busy} onClick={toggle}>{busy ? "Saving…" : completed ? "Mark as not completed" : "Mark tutorial complete"}</button><p>{completed ? "Manually marked complete" : "Opened tutorials are saved. Playback position is not tracked; mark the tutorial complete when you finish."}</p>{error && <p role="alert">{error}</p>}</div>;
 }
