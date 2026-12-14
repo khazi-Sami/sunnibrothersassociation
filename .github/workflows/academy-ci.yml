@@ -1,0 +1,60 @@
+name: Academy CI
+on:
+  pull_request:
+  push:
+    branches: [feat/student-registration-approval]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: demo
+          POSTGRES_PASSWORD: demo
+          POSTGRES_DB: sunnibrothers_demo
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U demo -d sunnibrothers_demo"
+          --health-interval 10s --health-timeout 5s --health-retries 5
+    env:
+      DATABASE_URL: postgresql://demo:demo@127.0.0.1:5432/sunnibrothers_demo
+      DIRECT_URL: postgresql://demo:demo@127.0.0.1:5432/sunnibrothers_demo
+      NEXTAUTH_URL: http://localhost:3001
+      NEXTAUTH_SECRET: local-ci-only-not-for-production-12345
+      DEMO_PASSWORD: fictional-ci-password-123
+      TEST_BASE_URL: http://localhost:3001
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npx prisma migrate deploy
+      - run: node prisma/seed.js
+      - run: npm run lint
+      - run: npx tsc --noEmit
+      - run: npm run build
+      - run: |
+          npm run test:education
+          npm run test:authorization
+          npm run test:attendance
+          npm run test:family-assistance
+          npm run test:release-cleanup
+          npm run test:admin-crud
+          node --test tests/education-lifecycle.test.mjs
+          node tests/preview-database-guard.test.cjs
+      - run: npx playwright install --with-deps chromium
+      - name: Start isolated application
+        run: |
+          npx next dev -p 3001 > /tmp/academy-ci.log 2>&1 &
+          for n in $(seq 1 60); do curl -fsS http://localhost:3001/login >/dev/null && exit 0; sleep 1; done
+          cat /tmp/academy-ci.log
+          exit 1
+      - run: node tests/student-approval.browser.mjs
+      - run: node tests/account-recovery.integration.mjs
+      - run: node tests/meet.integration.mjs
+      - run: node tests/meet.browser.mjs

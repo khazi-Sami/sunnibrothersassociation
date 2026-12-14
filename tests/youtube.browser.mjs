@@ -5,13 +5,14 @@ import { PrismaPg } from '@prisma/adapter-pg';
 const db = new URL(process.env.DATABASE_URL || '');
 assert.equal(db.hostname, '127.0.0.1'); assert.equal(db.pathname, '/sunnibrothers_demo');
 assert.ok(process.env.DEMO_PASSWORD);
-const base = 'http://localhost:3000';
+const base = process.env.TEST_BASE_URL || 'http://localhost:3000';
 const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }) });
 const created = [];
 async function login(browser, email, viewport) {
   const context = await browser.newContext({ viewport });
   const page = await context.newPage();
   await page.goto(`${base}/login`);
+  await page.waitForLoadState('networkidle');
   await page.locator('#login-email').fill(email);
   await page.locator('#login-password').fill(process.env.DEMO_PASSWORD);
   await Promise.all([page.waitForURL(/dashboard|admin/), page.locator('button[type=submit]').click()]);

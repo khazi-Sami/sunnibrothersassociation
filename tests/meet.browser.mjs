@@ -8,7 +8,7 @@ config({path:'.env.local',quiet:true});
 const url=new URL(process.env.DATABASE_URL||'');assert.equal(url.hostname,'127.0.0.1');assert.equal(url.pathname,'/sunnibrothers_demo');assert.ok(process.env.DEMO_PASSWORD);
 const prisma=new PrismaClient({adapter:new PrismaPg({connectionString:process.env.DATABASE_URL})});
 await mkdir('/tmp/sba-meet-qa',{recursive:true});
-const browser=await chromium.launch({headless:true});const ids=[];const base='http://localhost:3000';
+const browser=await chromium.launch({headless:true});const ids=[];const base=process.env.TEST_BASE_URL || 'http://localhost:3000';
 async function login(email){const context=await browser.newContext();const page=await context.newPage();await page.goto(base+'/login');await page.locator('#login-email').fill(email);await page.locator('#login-password').fill(process.env.DEMO_PASSWORD);await Promise.all([page.waitForURL(/dashboard|admin/),page.locator('button[type=submit]').click()]);return {context,page}}
 try{
  const teacher=await login('teacher1@example.test');

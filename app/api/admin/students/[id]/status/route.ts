@@ -18,7 +18,10 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     if (!student) return null;
     const next = status as StudentAccountStatus;
     const updated = await tx.user.update({ where: { id }, data: { studentStatus: next, isActive: next === "ACTIVE", rejectionReason: next === "REJECTED" ? reason : null, ...(next === "ACTIVE" && !student.approvedAt ? { approvedAt: new Date(), approvedById: actor.id, studentNumber: student.studentNumber || `SBA-${randomUUID().replaceAll("-", "").slice(0, 12).toUpperCase()}` } : {}) }, select: { id: true, studentStatus: true, isActive: true } });
-    if (student.studentStatus !== next) await tx.studentStatusHistory.create({ data: { studentId: id, actorId: actor.id, fromStatus: student.studentStatus, toStatus: next, reason } });
+    if (student.studentStatus !== next) {
+      await tx.studentStatusHistory.create({ data: { studentId: id, actorId: actor.id, fromStatus: student.studentStatus, toStatus: next, reason } });
+      await tx.studentNotification.create({ data: { studentId: id, type: "ACCOUNT_STATUS", title: "Account status updated", message: `Your account status is ${next.replaceAll("_", " ").toLowerCase()}.` } });
+    }
     return updated;
   });
   if (!result) return NextResponse.json({ error: "Student not found" }, { status: 404 });

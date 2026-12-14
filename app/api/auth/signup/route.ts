@@ -53,6 +53,8 @@ export async function POST(req: Request) {
 
     await prisma.$transaction(async (tx) => {
       const student = await tx.user.create({ data: { name, email, password: hash, role: "STUDENT", isActive: false, studentStatus: "PENDING_APPROVAL" } });
+      await tx.studentStatusHistory.create({ data: { studentId: student.id, actorId: student.id, toStatus: "PENDING_APPROVAL" } });
+      await tx.studentNotification.create({ data: { studentId: student.id, type: "REGISTRATION", title: "Registration received", message: "Your account is awaiting administrator approval." } });
       await tx.adminNotification.create({ data: { type: "STUDENT_REGISTRATION", actorUserId: student.id, title: "Student approval requested", message: `${name} registered and is awaiting approval.`, entityType: "user", entityId: student.id } });
     });
 

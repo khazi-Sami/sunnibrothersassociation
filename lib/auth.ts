@@ -31,7 +31,7 @@ export const authOptions: NextAuthOptions = {
         const ok = await bcrypt.compare(credentials.password, user.password);
         if (!ok) return null;
 
-        return { id: user.id, email: user.email, name: user.name, role: user.role };
+        return { id: user.id, email: user.email, name: user.name, role: user.role, sessionVersion: user.sessionVersion };
       },
     }),
   ],
@@ -39,14 +39,16 @@ export const authOptions: NextAuthOptions = {
     async jwt({ token, user }) {
       if (user) {
         token.id = user.id;
+        token.sessionVersion = (user as { sessionVersion?: number }).sessionVersion;
         const role = (user as { role?: unknown }).role;
         if (isAppRole(role)) {
           token.role = role;
         }
       }
       if (typeof token.id !== "string") throw new Error("Invalid session");
-      const current = await getPrisma().user.findUnique({ where: { id: token.id }, select: { role: true, isActive: true, studentStatus: true, teacherProfile: { select: { status: true } } } });
+      const current = await getPrisma().user.findUnique({ where: { id: token.id }, select: { role: true, isActive: true, studentStatus: true, sessionVersion: true, teacherProfile: { select: { status: true } } } });
       if (!current || (!current.isActive && !(current.role === "STUDENT" && current.studentStatus !== "ACTIVE")) || (current.role === "TEACHER" && current.teacherProfile?.status === "INACTIVE")) throw new Error("Account unavailable");
+      if (typeof token.sessionVersion !== "number" || token.sessionVersion !== current.sessionVersion) throw new Error("Session expired");
       token.role = current.role;
       token.studentStatus = current.studentStatus;
       return token;

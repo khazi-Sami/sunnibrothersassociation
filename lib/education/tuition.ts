@@ -38,6 +38,8 @@ export async function saveSession(data: Prisma.ClassUncheckedCreateInput, actor:
       if (other.teacherId === course.teacherId || participants.some(s => otherIds.includes(s))) throw new ScheduleError("Schedule conflicts with a teacher or student's existing session");
     }
     const value = { ...data, teacherId: course.teacherId, sessionType, assignedStudentIds: sessionType === "COURSE" ? [] : ids };
-    return id ? tx.class.update({ where: { id }, data: value }) : tx.class.create({ data: value });
+    const saved = id ? await tx.class.update({ where: { id }, data: value }) : await tx.class.create({ data: value });
+    if (!id && participants.length) await tx.studentNotification.createMany({ data: participants.map(studentId => ({ studentId, type: "UPCOMING_CLASS", title: "Upcoming class scheduled", message: `${saved.title} has been scheduled. Open your class schedule for details.` })) });
+    return saved;
   }, { timeout: 15000 });
 }

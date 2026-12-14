@@ -6,7 +6,7 @@ config({path:'.env.local',quiet:true});
 const db = new URL(process.env.DATABASE_URL || '');
 assert.equal(db.hostname,'127.0.0.1'); assert.equal(db.pathname,'/sunnibrothers_demo');
 assert.ok(process.env.DEMO_PASSWORD,'Set DEMO_PASSWORD for local integration testing');
-const base='http://localhost:3000';
+const base=process.env.TEST_BASE_URL || 'http://localhost:3000';
 const prisma=new PrismaClient({adapter:new PrismaPg({connectionString:process.env.DATABASE_URL})});
 const created=[];
 async function login(email){let r=await fetch(base+'/api/auth/csrf');const csrf=(await r.json()).csrfToken;let cookie=r.headers.getSetCookie().map(x=>x.split(';')[0]).join('; ');r=await fetch(base+'/api/auth/callback/credentials',{method:'POST',redirect:'manual',headers:{cookie,'content-type':'application/x-www-form-urlencoded'},body:new URLSearchParams({csrfToken:csrf,email,password:process.env.DEMO_PASSWORD,json:'true'})});return cookie+'; '+r.headers.getSetCookie().map(x=>x.split(';')[0]).join('; ')}

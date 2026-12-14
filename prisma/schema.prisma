@@ -23,11 +23,49 @@ model StudentStatusHistory {
   id String @id @default(cuid())
   studentId String
   actorId String
-  fromStatus StudentAccountStatus
+  fromStatus StudentAccountStatus?
   toStatus StudentAccountStatus
   reason String?
   createdAt DateTime @default(now())
   @@index([studentId, createdAt])
+}
+
+model StudentNotification {
+  id String @id @default(cuid())
+  studentId String
+  type String
+  title String
+  message String
+  isRead Boolean @default(false)
+  createdAt DateTime @default(now())
+  @@index([studentId, isRead, createdAt])
+}
+
+model EnrollmentHistory {
+  id String @id @default(cuid())
+  studentId String
+  courseId String
+  actorId String
+  action String
+  createdAt DateTime @default(now())
+  @@index([studentId, createdAt])
+}
+
+enum AccountTokenType {
+  PASSWORD_RESET
+  EMAIL_VERIFICATION
+}
+
+model AccountToken {
+  id String @id @default(cuid())
+  userId String
+  tokenHash String @unique
+  email String?
+  type AccountTokenType
+  expiresAt DateTime
+  usedAt DateTime?
+  createdAt DateTime @default(now())
+  @@index([userId, type])
 }
 
 model User {
@@ -35,6 +73,8 @@ model User {
   name               String?
   email              String            @unique
   password           String
+  sessionVersion     Int @default(0)
+  emailVerifiedAt    DateTime?
   role               Role              @default(STUDENT)
   isActive           Boolean           @default(true)
   studentStatus      StudentAccountStatus @default(ACTIVE)
