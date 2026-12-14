@@ -63,13 +63,13 @@ export default function LiveClassActions({ classId, classType, status, startDisa
       <div style={actionsStyle}>
         {status === "SCHEDULED" ? (
           <button type="button" onClick={() => runAction("start")} disabled={startDisabled} style={primaryButtonStyle}>
-            {busyAction === "start" ? "Starting..." : startDisabledReason ? "Add live link first" : "Start SBA classroom"}
+            {busyAction === "start" ? "Starting..." : startDisabledReason ? "Add live link first" : classType === "YOUTUBE_LIVE" ? "Start SBA classroom" : "Start Class"}
           </button>
         ) : null}
 
         {status === "LIVE" ? (
           <button type="button" onClick={() => runAction("end")} disabled={busyAction !== null} style={dangerButtonStyle}>
-            {busyAction === "end" ? "Ending..." : "End SBA classroom"}
+            {busyAction === "end" ? "Ending..." : classType === "YOUTUBE_LIVE" ? "End SBA classroom" : "End Class"}
           </button>
         ) : null}
 
