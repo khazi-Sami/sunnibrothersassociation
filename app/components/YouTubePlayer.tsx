@@ -40,8 +40,11 @@ export default function YouTubePlayer({ videoId, title }: { videoId: string; tit
   useEffect(() => {
     let disposed = false;
     let player: Player | undefined;
+    // Reset the external player status whenever its video or retry attempt changes.
+    /* eslint-disable react-hooks/set-state-in-effect */
     setLoading(true); setError(null);
     if (!isValidYouTubeVideoId(videoId)) { setLoading(false); setError(messages[2]); return; }
+    /* eslint-enable react-hooks/set-state-in-effect */
     const timeout = window.setTimeout(() => { if (!disposed) { setLoading(false); setError("The player took too long to load. Retry or open the video on YouTube."); } }, 15000);
     loadApi().then(() => {
       if (disposed || !container.current) return;
