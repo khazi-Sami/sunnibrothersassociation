@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { isValidYouTubeVideoId, normalizeYouTubeWatchUrl } from "@/lib/education/videoLinks";
 
-type Player = { destroy: () => void };
+type Player = { destroy: () => void; getCurrentTime: () => number };
 type YouTubeWindow = Window & { YT?: { Player: new (element: HTMLElement, options: object) => Player }; onYouTubeIframeAPIReady?: () => void };
 let apiPromise: Promise<void> | undefined;
 function loadApi(): Promise<void> {
@@ -37,12 +37,15 @@ export default function YouTubePlayer({ videoId, title }: { videoId: string; tit
   const [attempt, setAttempt] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [playbackState, setPlaybackState] = useState(-1);
+  const [playbackTime, setPlaybackTime] = useState(0);
   useEffect(() => {
     let disposed = false;
     let player: Player | undefined;
+    let progressTimer: number | undefined;
     // Reset the external player status whenever its video or retry attempt changes.
     /* eslint-disable react-hooks/set-state-in-effect */
-    setLoading(true); setError(null);
+    setLoading(true); setError(null); setPlaybackState(-1); setPlaybackTime(0);
     if (!isValidYouTubeVideoId(videoId)) { setLoading(false); setError(messages[2]); return; }
     /* eslint-enable react-hooks/set-state-in-effect */
     const timeout = window.setTimeout(() => { if (!disposed) { setLoading(false); setError("The player took too long to load. Retry or open the video on YouTube."); } }, 15000);
@@ -64,13 +67,23 @@ export default function YouTubePlayer({ videoId, title }: { videoId: string; tit
             iframe.style.cssText = "position:absolute;inset:0;width:100%;height:100%;border:0";
             setLoading(false);
           },
+          onStateChange: (event: { data: number; target: Player }) => {
+            if (disposed) return;
+            setPlaybackState(event.data);
+            window.clearInterval(progressTimer);
+            if (event.data === 1) {
+              setError(null);
+              setPlaybackTime(event.target.getCurrentTime());
+              progressTimer = window.setInterval(() => setPlaybackTime(event.target.getCurrentTime()), 1000);
+            }
+          },
           onError: (event: { data: number }) => { window.clearTimeout(timeout); if (!disposed) { setLoading(false); setError(messages[event.data] ?? "Playback failed. Retry or open this video on YouTube."); } },
         },
       });
     }).catch(() => { window.clearTimeout(timeout); if (!disposed) { setLoading(false); setError("YouTube player could not load. Check your connection and retry."); } });
-    return () => { disposed = true; window.clearTimeout(timeout); player?.destroy(); };
+    return () => { disposed = true; window.clearTimeout(timeout); window.clearInterval(progressTimer); player?.destroy(); };
   }, [videoId, title, attempt]);
-  return <div>
+  return <div data-youtube-state={playbackState} data-youtube-time={playbackTime}>
     <div style={{ position: "relative", width: "100%", aspectRatio: "16 / 9", background: "#0f172a", overflow: "hidden", borderRadius: 18 }}>
       <div ref={container} />
       {loading && <p role="status" style={{ position: "absolute", inset: 0, color: "white", display: "grid", placeItems: "center" }}>Loading YouTube player…</p>}

@@ -54,6 +54,7 @@ export default function LiveClassActions({ classId, classType, status, startDisa
         <h2 style={headingStyle}>Manage SBA classroom</h2>
         {classType === "YOUTUBE_LIVE" && <p>Start and end your broadcast separately in YouTube Studio. Classroom status does not indicate broadcast status.</p>}
         <p>{classType === "GOOGLE_MEET" ? "Start the classroom here, then open Google Meet as host. Google controls meeting admission." : "Start your broadcast in YouTube Studio separately. Starting here opens the SBA classroom."}</p>
+        <p>{status === "LIVE" ? "When a classroom is finished or was left open by mistake, use End Class below. It stays open until a teacher or admin ends or cancels it." : "If this class will not take place, use Cancel Class below."}</p>
         {classType === "YOUTUBE_LIVE" && <a href="https://studio.youtube.com/" target="_blank" rel="noopener noreferrer">Open YouTube Studio</a>}
       </div>
 

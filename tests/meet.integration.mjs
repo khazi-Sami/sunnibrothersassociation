@@ -23,6 +23,14 @@ try {
  assert.equal((await create({...make(),sessionType:'GROUP'})).status,409);
  assert.equal((await request('/api/education/eligible-students?courseId=demo-course-0',other,undefined,'GET')).status,404);
  assert.equal((await create({...make(),assignedStudentIds:['invalid']})).status,409);
+ const oldLive=await prisma.class.create({data:{title:'Abandoned live fixture',courseId:'demo-course-0',teacherId:(await prisma.user.findUniqueOrThrow({where:{email:'teacher1@example.test'}})).id,scheduledAt:new Date(Date.now()-86400000),durationMinutes:45,status:'LIVE',classType:'GOOGLE_MEET',googleMeetUrl:'https://meet.google.com/abc-defg-hij'}});created.push(oldLive.id);
+ const oldScheduled=await prisma.class.create({data:{title:'Abandoned scheduled fixture',courseId:'demo-course-0',teacherId:oldLive.teacherId,scheduledAt:new Date(Date.now()-2*86400000),durationMinutes:45,status:'SCHEDULED',classType:'GOOGLE_MEET',googleMeetUrl:'https://meet.google.com/abc-defg-hij'}});created.push(oldScheduled.id);
+ assert.equal((await request(`/api/education/classes/${oldLive.id}`,teacher,undefined,'GET')).data.class.status,'LIVE');
+ assert.equal((await request(`/api/education/classes/${oldScheduled.id}`,admin,undefined,'GET')).data.class.status,'SCHEDULED');
+ const future=await create(make(30));assert.equal(future.status,201,'old sessions must not block future schedules');
+ assert.equal((await request(`/api/education/classes/${oldLive.id}/end`,admin,{})).status,200);
+ assert.equal((await request(`/api/education/classes/${oldScheduled.id}/cancel`,teacher,{})).status,200);
+ console.log('old classroom status, finite conflict window, and admin/teacher recovery: PASS');
  const concurrent=await Promise.all([create(make()),create(make())]);assert.deepEqual(concurrent.map(r=>r.status).sort(),[201,409]);console.log('concurrent teacher/student scheduling conflict: PASS');
  const id=concurrent.find(r=>r.status===201).data.class.id;
  assert.equal((await create(make(0.75))).status,201,'Adjacent sessions must be allowed');

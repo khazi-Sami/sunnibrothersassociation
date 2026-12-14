@@ -1,0 +1,11 @@
+# Academy release plan
+
+Do not execute production changes without explicit approval. Confirm the target project, database, branch and release owner first.
+
+1. Complete isolated end-to-end tests, including real YouTube playback with advancing time, error and retry paths, desktop/mobile browsers, Google Meet, and an authorized live broadcast. Resolve all failures.
+2. Inventory the production database's current migration history with Prisma's non-destructive migration status command. Compare it with the release branch, and review each pending migration and locking implications. This branch introduces no new schema migration, but its feature-branch ancestors include tuition and tutorial migrations.
+3. Create a timestamped, encrypted PostgreSQL backup using the hosting provider's supported backup or a consistent `pg_dump` with an appropriately scoped read-only backup account. Confirm completion, retention, and access. Restore it to a separate isolated database and validate the restore before proceeding; never restore over production for a test.
+4. Rehearse the pending migrations against that isolated restore using `prisma migrate deploy`; check duration, locks, application compatibility, and rollback/recovery steps. Preserve the backup through the release window. Do not use `migrate reset`, `db push --force-reset`, or seed scripts on production.
+5. Obtain explicit approval for production deployment and any pending migrations. Apply reviewed migrations once using `prisma migrate deploy` with the production direct connection, monitor errors and locking, and verify migration status. Keep credentials out of logs.
+6. Deploy the approved commit using the normal production deployment workflow. Smoke-test sign-in, access controls, scheduled and live classrooms, question submission, recording playback, and Google Meet with designated test accounts and an authorized broadcast. Monitor application and database health.
+7. If a failure occurs, stop further changes, revert the application deployment where compatible, and follow the rehearsed database recovery plan. Database restores can lose writes since the backup and require separate explicit approval; communicate the recovery point before taking action.
