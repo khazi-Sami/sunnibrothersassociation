@@ -1616,3 +1616,23 @@ input,select,textarea{min-height:44px;border:1px solid var(--sba-line)!important
   .education-page .education-section { min-width:0; }
   .education-page .education-section h3 { overflow-wrap:anywhere; }
 }
+
+button:active:not(:disabled), .site-btn-primary:active, .site-btn-secondary:active {
+  transform: scale(.98);
+}
+.workspace-navigation-progress {
+  position: fixed;
+  inset: 0 0 auto;
+  height: 3px;
+  z-index: 10000;
+  pointer-events: none;
+  background: linear-gradient(90deg, #1b664a, #d4ba77, #1b664a);
+  background-size: 200% 100%;
+  animation: workspace-progress 1s linear infinite;
+}
+@keyframes workspace-progress {
+  to { background-position: -200% 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .workspace-navigation-progress { animation: none; }
+}

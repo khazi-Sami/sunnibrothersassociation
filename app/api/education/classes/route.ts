@@ -1,4 +1,4 @@
-import { saveSession, ScheduleError, studentSessionScope } from "@/lib/education/tuition";
+import { saveSession, ScheduleError, ScheduleAccessError, studentSessionScope } from "@/lib/education/tuition";
 import { NextResponse } from "next/server";
 import { getCurrentDatabaseUser, canTeach } from "@/lib/databaseAuth";
 import { getPrisma } from "@/lib/prisma";
@@ -18,6 +18,16 @@ export async function GET(req: Request) {
   const offset = Math.max(0, Math.min(100000, Number.parseInt(query.get("offset") || "0", 10) || 0));
   const limit = Math.max(1, Math.min(100, Number.parseInt(query.get("limit") || "100", 10) || 100));
   const paging = { skip: query.has("limit") ? offset : undefined, take: query.has("limit") ? limit : undefined };
+  function classResponse(classes: { course: { id: string; enrollments: unknown[] } }[]) {
+    if (query.get("compact") !== "1") return NextResponse.json({ classes });
+    const enrollmentsByCourse: Record<string, unknown[]> = {};
+    const compact = classes.map(item => {
+      const { enrollments, ...course } = item.course;
+      enrollmentsByCourse[course.id] = enrollments;
+      return { ...item, course };
+    });
+    return NextResponse.json({ classes: compact, enrollmentsByCourse });
+  }
 
   const baseWhere = {
     scheduledAt: { gte: new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000) },
@@ -33,7 +43,7 @@ export async function GET(req: Request) {
         course: { select: { id: true, title: true, enrollments: { select: { studentId: true, student: { select: { name: true } } } } } },
       },
     });
-    return NextResponse.json({ classes });
+    return classResponse(classes);
   }
 
   if (user.role === "TEACHER") {
@@ -46,7 +56,7 @@ export async function GET(req: Request) {
         course: { select: { id: true, title: true, enrollments: { select: { studentId: true, student: { select: { name: true } } } } } },
       },
     });
-    return NextResponse.json({ classes });
+    return classResponse(classes);
   }
 
   const classes = await prisma.class.findMany({
@@ -80,7 +90,6 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
-  const prisma = getPrisma();
   const user = await getCurrentDatabaseUser();
 
   if (!user) {
@@ -124,25 +133,13 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "scheduledAt must be in the future" }, { status: 400 });
   }
 
-  const course = await prisma.course.findUnique({
-    where: { id: courseId },
-    select: { id: true, teacherId: true },
-  });
-
-  if (!course) {
-    return NextResponse.json({ error: "Course not found" }, { status: 404 });
-  }
-
-  if (user.role === "TEACHER" && course.teacherId !== user.id) {
-    return NextResponse.json({ error: "You can only schedule classes for your own course" }, { status: 403 });
-  }
-
   const subject = typeof body.subject === "string" ? body.subject.trim() : "";
   if (subject.length > 120) return NextResponse.json({ error: "Subject is too long" }, { status: 400 });
   try {
-    const result = await saveSession({ courseId, title, description, classType: media.value.classType, youtubeVideoId: media.value.youtubeVideoId, googleMeetUrl: media.value.googleMeetUrl, scheduledAt, durationMinutes, teacherId: course.teacherId, subject: subject || null, sessionType: body.sessionType || "COURSE", assignedStudentIds: body.assignedStudentIds || [] }, user, undefined, startNow ? body.requestKey : undefined);
+    const result = await saveSession({ courseId, title, description, classType: media.value.classType, youtubeVideoId: media.value.youtubeVideoId, googleMeetUrl: media.value.googleMeetUrl, scheduledAt, durationMinutes, teacherId: "", subject: subject || null, sessionType: body.sessionType || "COURSE", assignedStudentIds: body.assignedStudentIds || [] }, user, undefined, startNow ? body.requestKey : undefined);
     return NextResponse.json({ class: result }, { status: 201 });
   } catch (error) {
+    if (error instanceof ScheduleAccessError) return NextResponse.json({ error: error.message }, { status: 403 });
     if (error instanceof ScheduleError) return NextResponse.json({ error: error.message }, { status: 409 });
     throw error;
   }

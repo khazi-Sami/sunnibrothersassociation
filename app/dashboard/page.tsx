@@ -14,25 +14,28 @@ export default async function DashboardPage() {
   if (session.user.role === "ADMIN") redirect("/admin");
   const prisma = getPrisma();
   const teacher = session.user.role === "TEACHER";
-  const [courseCount, classCount, studentCount, nextClass, profile] = teacher ? await Promise.all([
+  const [summary, liveClass, recentTutorial, interactiveSessions, unreadNotifications, studentAccount] = await Promise.all([
+    teacher ? Promise.all([
     prisma.course.count({ where: { teacherId: session.user.id } }),
     prisma.class.count({ where: { teacherId: session.user.id } }),
     prisma.enrollment.count({ where: { course: { teacherId: session.user.id } } }),
     prisma.class.findFirst({ where: { teacherId: session.user.id, status: "SCHEDULED", scheduledAt: { gte: new Date() } }, orderBy: { scheduledAt: "asc" }, select: { id: true, title: true, scheduledAt: true, classType: true } }),
     prisma.teacherProfile.findUnique({ where: { userId: session.user.id }, select: { fullName: true } }),
-  ]) : await Promise.all([
+    ]) : Promise.all([
     prisma.enrollment.count({ where: { studentId: session.user.id } }),
     prisma.class.count({ where: { ...studentSessionScope(session.user.id), status: "SCHEDULED", scheduledAt: { gte: new Date() } } }),
     Promise.resolve(0),
     prisma.class.findFirst({ where: { status: "SCHEDULED", scheduledAt: { gte: new Date() }, ...studentSessionScope(session.user.id) }, orderBy: { scheduledAt: "asc" }, select: { id: true, title: true, scheduledAt: true, classType: true } }),
-    prisma.studentProfile.findUnique({ where: { userId: session.user.id }, select: { fullName: true } }),
+      Promise.resolve(null),
+    ]),
+    prisma.class.findFirst({ where: { status: "LIVE", ...(teacher ? { teacherId: session.user.id } : studentSessionScope(session.user.id)) }, orderBy: { scheduledAt: "asc" }, select: { id: true, title: true, classType: true } }),
+    teacher ? null : prisma.tutorialProgress.findFirst({ where: { studentId: session.user.id, completed: false, recording: { class: { ...studentSessionScope(session.user.id) } } }, orderBy: { updatedAt: "desc" }, select: { recording: { select: { id: true, title: true } } } }),
+    prisma.class.findMany({ where: { classType: "GOOGLE_MEET", status: { in: ["SCHEDULED", "LIVE"] }, ...(teacher ? { teacherId: session.user.id } : studentSessionScope(session.user.id)) }, orderBy: { scheduledAt: "asc" }, take: 6, select: { id: true, title: true, subject: true, scheduledAt: true, durationMinutes: true, status: true, sessionType: true } }),
+    teacher ? 0 : prisma.studentNotification.count({ where: { studentId: session.user.id, isRead: false } }),
+    teacher ? null : prisma.user.findUnique({ where: { id: session.user.id }, select: { studentNumber: true, studentProfile: { select: { fullName: true, phone: true, city: true, schoolOrCollege: true, gradeOrClass: true, learningGoal: true } } } }),
   ]);
-  const liveClass = await prisma.class.findFirst({ where: { status: "LIVE", ...(teacher ? { teacherId: session.user.id } : { ...studentSessionScope(session.user.id) }) }, orderBy: { scheduledAt: "asc" }, select: { id: true, title: true, classType: true } });
-  const recentTutorial = teacher ? null : await prisma.tutorialProgress.findFirst({ where: { studentId: session.user.id, completed: false, recording: { class: { ...studentSessionScope(session.user.id) } } }, orderBy: { updatedAt: "desc" }, select: { recording: { select: { id: true, title: true } } } });
-  const interactiveSessions = await prisma.class.findMany({ where: { classType: "GOOGLE_MEET", status: { in: ["SCHEDULED", "LIVE"] }, ...(teacher ? { teacherId: session.user.id } : studentSessionScope(session.user.id)) }, orderBy: { scheduledAt: "asc" }, take: 6, select: { id: true, title: true, subject: true, scheduledAt: true, durationMinutes: true, status: true, sessionType: true } });
-  const unreadNotifications = teacher ? 0 : await prisma.studentNotification.count({ where: { studentId: session.user.id, isRead: false } });
-  const displayName = profile?.fullName || session.user.name || "there";
-  const studentAccount = teacher ? null : await prisma.user.findUnique({ where: { id: session.user.id }, select: { studentNumber: true, studentProfile: { select: { fullName: true, phone: true, city: true, schoolOrCollege: true, gradeOrClass: true, learningGoal: true } } } });
+  const [courseCount, classCount, studentCount, nextClass, teacherProfile] = summary;
+  const displayName = teacherProfile?.fullName || studentAccount?.studentProfile?.fullName || session.user.name || "there";
   const fields = studentAccount?.studentProfile ? Object.values(studentAccount.studentProfile) : [];
   const completion = Math.round(fields.filter(Boolean).length / 6 * 100);
 

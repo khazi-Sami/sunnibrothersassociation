@@ -9,10 +9,14 @@ export function getPrisma() {
   // Generic preview variables still include production credentials. Only this
   // release branch may reach the verified, independent Neon preview endpoint.
   if (process.env.VERCEL_ENV === "preview") {
-    let previewHost: string | undefined;
-    try { previewHost = new URL(process.env.DATABASE_URL || "").hostname; } catch { /* deny below */ }
+    let previewUrl: URL | undefined;
+    try { previewUrl = new URL(process.env.DATABASE_URL || ""); } catch { /* deny below */ }
+    const verifiedHosts = [
+      "ep-restless-mouse-biyjl3zv.c-5.ap-southeast-1.aws.neon.tech",
+      "ep-restless-mouse-biyjl3zv-pooler.c-5.ap-southeast-1.aws.neon.tech",
+    ];
     if (process.env.VERCEL_GIT_COMMIT_REF !== "feat/student-registration-approval" ||
-        previewHost !== "ep-restless-mouse-biyjl3zv.c-5.ap-southeast-1.aws.neon.tech") {
+        !previewUrl || !verifiedHosts.includes(previewUrl.hostname) || previewUrl.pathname !== "/neondb") {
       throw new Error("Database access is disabled in preview without the verified isolated database.");
     }
   }
@@ -23,7 +27,7 @@ export function getPrisma() {
     throw new Error("DATABASE_URL is not set");
   }
 
-  pool ??= new Pool({ connectionString });
+  pool ??= new Pool({ connectionString, max: 5, idleTimeoutMillis: 10000, connectionTimeoutMillis: 10000 });
   const adapter = new PrismaPg(pool);
 
   const prisma = new PrismaClient({

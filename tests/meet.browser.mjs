@@ -14,7 +14,7 @@ try{
  const teacher=await login('teacher1@example.test');
  for(const [index,type] of ['INDIVIDUAL','GROUP'].entries()){
   await teacher.page.goto(base+'/education?action=schedule');
-  await teacher.page.locator('#create-live-class').getByLabel('Course',{exact:true}).selectOption('demo-course-0');
+  await teacher.page.locator('#create-live-class select[aria-label="Course"]').selectOption('demo-course-0');
   await teacher.page.getByLabel('Title',{exact:true}).fill('Browser tuition '+type);
   await teacher.page.getByLabel('Subject',{exact:true}).fill('Algebra');
   await teacher.page.locator('#create-live-class').getByLabel('Session type',{exact:true}).selectOption(type);

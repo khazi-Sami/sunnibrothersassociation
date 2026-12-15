@@ -2,6 +2,7 @@ import "./authenticated.css";
 import Providers from "./providers";
 import Navbar from "./components/Navbar";
 import SiteFooter from "./components/SiteFooter";
+import NavigationFeedback from "./components/NavigationFeedback";
 import { Manrope, Playfair_Display } from "next/font/google";
 import type { Metadata } from "next";
 
@@ -33,6 +34,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en">
       <body className={`${manrope.variable} ${playfair.variable}`} style={{ margin: 0 }}>
         <Providers>
+          <NavigationFeedback />
           <Navbar />
           {children}
           <SiteFooter />

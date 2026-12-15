@@ -1,6 +1,7 @@
 import type { NextAuthOptions } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import bcrypt from "bcrypt";
+import type { Role, StudentAccountStatus, TeacherStatus } from "@prisma/client";
 import { getPrisma } from "@/lib/prisma";
 
 type AppRole = "ADMIN" | "TEACHER" | "STUDENT";
@@ -46,15 +47,22 @@ export const authOptions: NextAuthOptions = {
         }
       }
       if (typeof token.id !== "string") throw new Error("Invalid session");
-      const current = await getPrisma().user.findUnique({ where: { id: token.id }, select: { name: true, email: true, role: true, isActive: true, studentStatus: true, sessionVersion: true, teacherProfile: { select: { status: true } } } });
-      if (!current || (!current.isActive && !(current.role === "STUDENT" && current.studentStatus !== "ACTIVE")) || (current.role === "TEACHER" && current.teacherProfile?.status === "INACTIVE")) throw new Error("Account unavailable");
+      // Read the current account and teacher status in one database round trip.
+      const [current] = await getPrisma().$queryRaw<{
+        name: string | null; email: string; role: Role; isActive: boolean;
+        studentStatus: StudentAccountStatus; sessionVersion: number; teacherStatus: TeacherStatus | null;
+      }[]>`
+        SELECT u.name, u.email, u.role, u."isActive", u."studentStatus", u."sessionVersion", t.status AS "teacherStatus"
+        FROM "User" u LEFT JOIN "TeacherProfile" t ON t."userId" = u.id WHERE u.id = ${token.id}
+      `;
+      if (!current || (!current.isActive && !(current.role === "STUDENT" && current.studentStatus !== "ACTIVE")) || (current.role === "TEACHER" && current.teacherStatus === "INACTIVE")) throw new Error("Account unavailable");
       if (typeof token.sessionVersion !== "number" || token.sessionVersion !== current.sessionVersion) throw new Error("Session expired");
       token.role = current.role;
       token.studentStatus = current.studentStatus;
       token.name = current.name;
       token.email = current.email;
       token.isActive = current.isActive;
-      token.teacherStatus = current.teacherProfile?.status ?? null;
+      token.teacherStatus = current.teacherStatus;
       return token;
     },
     async session({ session, token }) {

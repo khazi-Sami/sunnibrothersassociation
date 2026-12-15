@@ -373,6 +373,7 @@ model Class {
   @@index([teacherId])
   @@index([courseId])
   @@index([scheduledAt])
+  @@index([status, scheduledAt])
 }
 
 model Recording {

@@ -5,13 +5,22 @@ import { getPrisma } from "@/lib/prisma";
 
 export default async function AdminPage() {
   const prisma = getPrisma(); const now = new Date(); const start = new Date(now); start.setHours(0,0,0,0); const end = new Date(start); end.setDate(end.getDate()+1);
-  const [students,activeTeachers,courses,upcoming,today,pending,unread,pendingStudents,recentClasses] = await Promise.all([
-    prisma.user.count({where:{role:"STUDENT",isActive:true}}), prisma.teacherProfile.count({where:{status:"ACTIVE"}}), prisma.course.count(),
-    prisma.class.count({where:{status:"SCHEDULED",scheduledAt:{gte:now}}}), prisma.class.count({where:{scheduledAt:{gte:start,lt:end}}}),
-    prisma.financialAssistanceRequest.count({where:{status:{in:["PENDING","UNDER_REVIEW"]}}}), prisma.adminNotification.count({where:{isRead:false}}),
-    prisma.user.count({where:{role:"STUDENT",studentStatus:"PENDING_APPROVAL"}}),
+  const [counts,recentClasses] = await Promise.all([
+    prisma.$queryRaw<{ students: bigint; activeTeachers: bigint; courses: bigint; upcoming: bigint; today: bigint; pending: bigint; unread: bigint; pendingStudents: bigint }[]>`
+      SELECT
+        (SELECT count(*) FROM "User" WHERE role = 'STUDENT' AND "isActive") AS students,
+        (SELECT count(*) FROM "TeacherProfile" WHERE status = 'ACTIVE') AS "activeTeachers",
+        (SELECT count(*) FROM "Course") AS courses,
+        (SELECT count(*) FROM "Class" WHERE status = 'SCHEDULED' AND "scheduledAt" >= ${now}) AS upcoming,
+        (SELECT count(*) FROM "Class" WHERE "scheduledAt" >= ${start} AND "scheduledAt" < ${end}) AS today,
+        (SELECT count(*) FROM "FinancialAssistanceRequest" WHERE status IN ('PENDING', 'UNDER_REVIEW')) AS pending,
+        (SELECT count(*) FROM "AdminNotification" WHERE NOT "isRead") AS unread,
+        (SELECT count(*) FROM "User" WHERE role = 'STUDENT' AND "studentStatus" = 'PENDING_APPROVAL') AS "pendingStudents"
+    `,
     prisma.class.findMany({where:{scheduledAt:{gte:now}},orderBy:{scheduledAt:"asc"},take:5,include:{course:{select:{title:true}},teacher:{select:{name:true,email:true}},_count:{select:{attendances:true}}}}),
   ]);
+  const { students, activeTeachers, courses, upcoming, today, pending, unread, pendingStudents } =
+    Object.fromEntries(Object.entries(counts[0]).map(([key, value]) => [key, Number(value)])) as Record<keyof typeof counts[0], number>;
   return <main className="interior-page"><div className="interior-shell">
     <SbaPageHeader eyebrow="SBA operations" title="Community command centre" description="People, learning, support, and stewardship—organized around what needs attention today." actions={<><Link href="/admin/students" className="site-btn-secondary"><Plus size={15}/> Add student</Link><Link href="/education?action=start" className="site-btn-primary"><CalendarClock size={15}/> Start Live Class</Link></>} />
     <section className="sba-stats"><SbaStatCard label="Students" value={students} note={`${pendingStudents} pending approval`} tone="green"/><SbaStatCard label="Active teachers" value={activeTeachers} note="Approved to teach"/><SbaStatCard label="Courses" value={courses} note={`${upcoming} upcoming classes`}/><SbaStatCard label="Needs attention" value={pending+unread} note={`${pending} assistance · ${unread} notifications`} tone="gold"/></section>

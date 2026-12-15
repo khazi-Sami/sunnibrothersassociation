@@ -1,6 +1,6 @@
 "use client";
 
-import { fetchSection, fetchMoreSection } from "@/lib/education/clientCache";
+import { cachedSection, fetchSection, fetchMoreSection } from "@/lib/education/clientCache";
 import QuickClassDialog from "./QuickClassDialog";
 
 import Link from "next/link";
@@ -37,10 +37,10 @@ export default function EducationClient({ role, userId, initialAction }: { role:
   const router = useRouter();
   const { track } = useAnalytics();
   const canManageClasses = role === "TEACHER" || role === "ADMIN";
-  const [courses, setCourses] = useState<CourseItem[]>([]);
-  const [classes, setClasses] = useState<ClassItem[]>([]);
-  const [recordings, setRecordings] = useState<RecordingItem[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [courses, setCourses] = useState<CourseItem[]>(() => (cachedSection(userId, "courses") as { courses: CourseItem[] } | undefined)?.courses || []);
+  const [classes, setClasses] = useState<ClassItem[]>(() => (cachedSection(userId, "classes") as { classes: ClassItem[] } | undefined)?.classes || []);
+  const [recordings, setRecordings] = useState<RecordingItem[]>(() => (cachedSection(userId, "recordings") as { recordings: RecordingItem[] } | undefined)?.recordings || []);
+  const [loading, setLoading] = useState(() => !cachedSection(userId, "courses") || !cachedSection(userId, "classes"));
   const [error, setError] = useState<string | null>(null);
   const [courseTitle, setCourseTitle] = useState("");
   const [courseDescription, setCourseDescription] = useState("");
@@ -526,7 +526,7 @@ export default function EducationClient({ role, userId, initialAction }: { role:
                       </p>
                     </div>
                     <div style={actionRowStyle}>
-                      <Link href={`/education/live/${klass.id}`} onClick={() => track("class_join_clicked", { resourceId: klass.id, metadata: { resourceType: "class", status: klass.status } })} style={primaryButton}>
+                      <Link prefetch={false} href={`/education/live/${klass.id}`} onClick={() => track("class_join_clicked", { resourceId: klass.id, metadata: { resourceType: "class", status: klass.status } })} style={primaryButton}>
                         {canManageClasses ? getManagerOpenLabel(klass.classType) : getStudentClassActionLabel(klass)}
                       </Link>
                       {canManageClasses ? (
@@ -576,7 +576,7 @@ export default function EducationClient({ role, userId, initialAction }: { role:
                   <h3 style={{ marginTop: 14, fontSize: 24, lineHeight: 1.04, color: "#173127", fontFamily: "var(--font-playfair), Georgia, serif" }}>{rec.title}</h3>
                   <p style={{ marginTop: 8, color: "#586a62", lineHeight: 1.7 }}>{rec.description || "No description"}</p>
                   <p style={{ marginTop: 10, color: "#7a8a83", fontSize: 14 }}>Course: {rec.class.course.title} · {rec.subject || "General"} · {rec.chapter || rec.class.title}</p>
-                  <Link href={`/education/recordings/${rec.id}`} onClick={() => track("recording_viewed", { resourceId: rec.id, metadata: { resourceType: "recording" } })} style={{ ...primaryButton, marginTop: 14, display: "inline-flex" }}>{role === "STUDENT" ? rec.completed ? "Review tutorial · Completed" : "Continue Learning" : "Open Recording"}</Link>
+                  <Link prefetch={false} href={`/education/recordings/${rec.id}`} onClick={() => track("recording_viewed", { resourceId: rec.id, metadata: { resourceType: "recording" } })} style={{ ...primaryButton, marginTop: 14, display: "inline-flex" }}>{role === "STUDENT" ? rec.completed ? "Review tutorial · Completed" : "Continue Learning" : "Open Recording"}</Link>
                 </article>
               ))}
             </div>

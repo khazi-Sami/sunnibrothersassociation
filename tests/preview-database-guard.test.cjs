@@ -15,6 +15,11 @@ sandbox.process.env.VERCEL_GIT_COMMIT_REF = 'feat/student-registration-approval'
 assert.throws(() => moduleShim.exports.getPrisma(), /disabled in preview/);
 sandbox.process.env.DATABASE_URL = 'postgresql://test:secret@ep-restless-mouse-biyjl3zv.c-5.ap-southeast-1.aws.neon.tech/neondb';
 assert.throws(() => moduleShim.exports.getPrisma(), /connected/);
+sandbox.process.env.DATABASE_URL = 'postgresql://test:secret@ep-restless-mouse-biyjl3zv-pooler.c-5.ap-southeast-1.aws.neon.tech/neondb';
+assert.throws(() => moduleShim.exports.getPrisma(), /connected/);
+sandbox.process.env.DATABASE_URL = 'postgresql://test:secret@ep-restless-mouse-biyjl3zv-pooler.c-5.ap-southeast-1.aws.neon.tech/other';
+assert.throws(() => moduleShim.exports.getPrisma(), /disabled in preview/);
+sandbox.process.env.DATABASE_URL = 'postgresql://test:secret@ep-restless-mouse-biyjl3zv.c-5.ap-southeast-1.aws.neon.tech/neondb';
 sandbox.process.env.VERCEL_GIT_COMMIT_REF = 'other-branch';
 assert.throws(() => moduleShim.exports.getPrisma(), /disabled in preview/);
 console.log('Preview database restricted to verified branch and endpoint: PASS');
