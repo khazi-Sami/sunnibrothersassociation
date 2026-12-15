@@ -9,7 +9,8 @@ assert.ok(password); const prisma=new PrismaClient({adapter:new PrismaPg({connec
 const email=`approval-${Date.now()}@example.test`; const browser=await chromium.launch();
 let id, injectedId, classId;
 try {
-  const student=await browser.newContext(); const page=await student.newPage(); await page.goto(base+'/signup');
+  // CI runs the built app with Vercel's trusted IP header contract enabled.
+  const student=await browser.newContext({extraHTTPHeaders:{'x-real-ip':'127.0.0.1'}}); const page=await student.newPage(); await page.goto(base+'/signup');
   for(const width of [390,768,1440]) { await page.setViewportSize({width,height:900}); assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>document.documentElement.clientWidth),false,`signup overflow ${width}`); }
   await page.screenshot({path:'/tmp/sba-student-signup.png',fullPage:true});
   await page.locator('#signup-name').fill('Local Approval Test'); await page.locator('#signup-email').fill(email); await page.locator('#signup-password').fill(password);
