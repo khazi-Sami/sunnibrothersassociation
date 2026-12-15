@@ -1,6 +1,6 @@
 "use client";
 
-import { fetchSection } from "@/lib/education/clientCache";
+import { fetchSection, fetchMoreSection } from "@/lib/education/clientCache";
 import QuickClassDialog from "./QuickClassDialog";
 
 import Link from "next/link";
@@ -84,9 +84,29 @@ export default function EducationClient({ role, userId, initialAction }: { role:
   const [libraryChapter, setLibraryChapter] = useState("");
   const [classPage, setClassPage] = useState(0);
   const [recordingPage, setRecordingPage] = useState(0);
+  const [exhausted, setExhausted] = useState({ classes: false, recordings: false });
+  const [pagingBusy, setPagingBusy] = useState(false);
   const library = recordings.filter(r => (!libraryCourse || r.class.course.id === libraryCourse) &&
     (!librarySubject || r.subject === librarySubject) && (!libraryChapter || r.chapter === libraryChapter) &&
     (r.title + " " + (r.subject || "") + " " + (r.chapter || "")).toLowerCase().includes(search.toLowerCase()));
+  async function loadMore(section: "classes" | "recordings") {
+    if (pagingBusy) return;
+    setPagingBusy(true);
+    try {
+      const count = section === "classes" ? classes.length : recordings.length;
+      const data = await fetchMoreSection(userId, section, count) as Record<string, unknown>;
+      if (section === "classes") {
+        const items = data.classes as ClassItem[];
+        setClasses(items);
+        if (items.length <= count) setExhausted(old => ({ ...old, classes: true }));
+      } else {
+        const items = data.recordings as RecordingItem[];
+        setRecordings(items);
+        if (items.length <= count) setExhausted(old => ({ ...old, recordings: true }));
+      }
+    } catch (e) { setError(e instanceof Error ? e.message : "Unable to load more"); }
+    finally { setPagingBusy(false); }
+  }
   const loadData = useCallback(async (refresh = false, sections: ("courses" | "classes" | "recordings")[] = ["courses", "classes", "recordings"]) => {
     await Promise.all(sections.map(async section => {
       try {
@@ -538,6 +558,7 @@ export default function EducationClient({ role, userId, initialAction }: { role:
             </div>
           )}
           {filteredClasses.length > 12 && <div className="academy-nav"><button disabled={!classPage} onClick={() => setClassPage(p=>p-1)}>Previous</button><button disabled={(classPage+1)*12 >= filteredClasses.length} onClick={() => setClassPage(p=>p+1)}>Next</button></div>}
+          {classes.length >= 50 && !exhausted.classes && <button className="site-btn-secondary" disabled={pagingBusy} onClick={() => void loadMore("classes")}>{pagingBusy ? "Loading…" : "Load more classes"}</button>}
         </section>}
 
         {tab === "Recorded Tutorials" && <section style={panelStyle} className="education-section">
@@ -561,6 +582,7 @@ export default function EducationClient({ role, userId, initialAction }: { role:
             </div>
           )}
           {library.length > 12 && <div className="academy-nav"><button disabled={!recordingPage} onClick={()=>setRecordingPage(p=>p-1)}>Previous</button><button disabled={(recordingPage+1)*12 >= library.length} onClick={()=>setRecordingPage(p=>p+1)}>Next</button></div>}
+          {recordings.length >= 50 && !exhausted.recordings && <button className="site-btn-secondary" disabled={pagingBusy} onClick={() => void loadMore("recordings")}>{pagingBusy ? "Loading…" : "Load more tutorials"}</button>}
         </section>}
         <SbaConfirmDialog open={!!deleteTarget} title={`Delete ${deleteTarget?.title ?? "item"}?`} description={deleteTarget?.type === "course" ? "Courses with classes or enrollments are retained to protect learning history." : "Classes with attendance, questions, or recordings are cancelled instead of being destroyed."} confirmLabel="Continue" busy={deleting} onCancel={() => setDeleteTarget(null)} onConfirm={handleDelete}/>
       </section>

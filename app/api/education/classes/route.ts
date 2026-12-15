@@ -4,7 +4,7 @@ import { getCurrentDatabaseUser, canTeach } from "@/lib/databaseAuth";
 import { getPrisma } from "@/lib/prisma";
 import { parseClassMediaInput } from "@/lib/education/videoLinks";
 
-export async function GET() {
+export async function GET(req: Request) {
   const prisma = getPrisma();
   const user = await getCurrentDatabaseUser();
 
@@ -14,6 +14,10 @@ export async function GET() {
   if (user.role === "TEACHER" && !canTeach(user)) return NextResponse.json({ error: "Teacher account is pending approval" }, { status: 403 });
 
   const now = new Date();
+  const query = new URL(req.url).searchParams;
+  const offset = Math.max(0, Math.min(100000, Number.parseInt(query.get("offset") || "0", 10) || 0));
+  const limit = Math.max(1, Math.min(100, Number.parseInt(query.get("limit") || "100", 10) || 100));
+  const paging = { skip: query.has("limit") ? offset : undefined, take: query.has("limit") ? limit : undefined };
 
   const baseWhere = {
     scheduledAt: { gte: new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000) },
@@ -22,7 +26,8 @@ export async function GET() {
   if (user.role === "ADMIN") {
     const classes = await prisma.class.findMany({
       where: baseWhere,
-      orderBy: { scheduledAt: "asc" },
+      orderBy: [{ scheduledAt: "asc" }, { id: "asc" }],
+      ...paging,
       include: {
         teacher: { select: { name: true, email: true } },
         course: { select: { id: true, title: true, enrollments: { select: { studentId: true, student: { select: { name: true } } } } } },
@@ -34,7 +39,8 @@ export async function GET() {
   if (user.role === "TEACHER") {
     const classes = await prisma.class.findMany({
       where: { ...baseWhere, teacherId: user.id },
-      orderBy: { scheduledAt: "asc" },
+      orderBy: [{ scheduledAt: "asc" }, { id: "asc" }],
+      ...paging,
       include: {
         teacher: { select: { name: true, email: true } },
         course: { select: { id: true, title: true, enrollments: { select: { studentId: true, student: { select: { name: true } } } } } },
@@ -48,7 +54,8 @@ export async function GET() {
       ...baseWhere,
       ...studentSessionScope(user.id),
     },
-    orderBy: { scheduledAt: "asc" },
+    orderBy: [{ scheduledAt: "asc" }, { id: "asc" }],
+    ...paging,
     select: {
       id: true,
       title: true,

@@ -4,7 +4,7 @@ import { getCurrentDatabaseUser, canTeach } from "@/lib/databaseAuth";
 import { getPrisma } from "@/lib/prisma";
 import { extractYouTubeVideoId, isYouTubeUrl, isValidYouTubeVideoId, normalizeYouTubeWatchUrl } from "@/lib/education/videoLinks";
 
-export async function GET() {
+export async function GET(req: Request) {
   const prisma = getPrisma();
   const user = await getCurrentDatabaseUser();
 
@@ -20,9 +20,13 @@ export async function GET() {
         ? { class: { teacherId: user.id } }
         : { class: { ...studentSessionScope(user.id) } };
 
+  const query = new URL(req.url).searchParams;
+  const offset = Math.max(0, Math.min(100000, Number.parseInt(query.get("offset") || "0", 10) || 0));
+  const limit = Math.max(1, Math.min(100, Number.parseInt(query.get("limit") || "100", 10) || 100));
   const recordings = await prisma.recording.findMany({
     where,
-    orderBy: { createdAt: "desc" },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    ...(query.has("limit") ? { skip: offset, take: limit } : {}),
     include: {
       class: { select: { id: true, title: true, scheduledAt: true, course: { select: { id: true, title: true } } } },
       createdBy: { select: { name: true, email: true } },
