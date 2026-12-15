@@ -8,7 +8,7 @@ import { indiaDay } from "../lib/centre/dates";
 
 const url=new URL(process.env.DATABASE_URL||"postgresql://invalid");
 const local=["localhost","127.0.0.1","[::1]"].includes(url.hostname)&&url.pathname.endsWith("_demo");
-const preview=process.env.CENTRE_SEED_PREVIEW==="1"&&url.hostname==="ep-restless-mouse-biyjl3zv.c-5.ap-southeast-1.aws.neon.tech"&&url.pathname==="/neondb";
+const preview=process.env.CENTRE_SEED_PREVIEW==="1"&&["ep-restless-mouse-biyjl3zv.c-5.ap-southeast-1.aws.neon.tech","ep-restless-mouse-biyjl3zv-pooler.c-5.ap-southeast-1.aws.neon.tech"].includes(url.hostname)&&url.pathname==="/neondb";
 if(process.env.VERCEL||(!local&&!preview)||process.env.CENTRE_SEED!=="1")throw new Error("Explicit isolated demo seed required");
 const db=new PrismaClient({adapter:new PrismaPg({connectionString:url.toString(),max:6})});
 const today=indiaDay(),year=today.slice(0,4),name="SunniBrothers Centre Demo "+year;

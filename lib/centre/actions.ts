@@ -175,7 +175,7 @@ export async function centreAction(tx:Tx,actor:Actor,body:unknown) {
       const preparer=await tx.user.findUnique({where:{id:actor.id},select:{name:true}});
       const version=existing?existing.currentVersion+1:1;
       const report=existing?await tx.centreReport.update({where:{id:existing.id},data:{currentVersion:version}}):await tx.centreReport.create({data:{yearId:b.yearId,day:d}});
-      await tx.centreReportVersion.create({data:{reportId:report.id,version,snapshot:JSON.parse(JSON.stringify({...snapshot,preparedBy:preparer?.name||actor.id})),preparedById:actor.id,correctionReason:b.reason||null}});
+      await tx.centreReportVersion.create({data:{reportId:report.id,version,snapshot:JSON.parse(JSON.stringify({...snapshot,preparedBy:preparer?.name||(actor.id==="SYSTEM"?"SunniBrothers Academy automation":actor.id)})),preparedById:actor.id,correctionReason:b.reason||null}});
       await tx.centreAudit.create({data:audit(actor,"report",report.id,"GENERATE",existing,{version},b.reason)});return report;
     }
     case "publishReport": {
