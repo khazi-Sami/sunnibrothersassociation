@@ -1610,3 +1610,9 @@ input,select,textarea{min-height:44px;border:1px solid var(--sba-line)!important
 .classroom-media { min-width:0; }
 .classroom-workspace > * { min-width:0; }
 @media(max-width:850px) { .classroom-workspace { grid-template-columns:minmax(0,1fr); } }
+.education-page { overflow-x:clip; }
+.education-shell > * { min-width:0; }
+@media(max-width:540px) {
+  .education-page .education-section { min-width:0; }
+  .education-page .education-section h3 { overflow-wrap:anywhere; }
+}
