@@ -2,10 +2,7 @@ import YouTubePlayer from "@/app/components/YouTubePlayer";
 import ClassStatusRefresh from "./ClassStatusRefresh";
 import type { CSSProperties } from "react";
 import Link from "next/link";
-import { getServerSession } from "next-auth";
 import { notFound, redirect } from "next/navigation";
-import { authOptions } from "@/lib/auth";
-import { autoExpireClassIfNeeded } from "@/lib/education/liveClasses";
 import { getStoredClassMediaError } from "@/lib/education/videoLinks";
 import { getPrisma } from "@/lib/prisma";
 import { getCurrentDatabaseUser, canTeach } from "@/lib/databaseAuth";
@@ -20,17 +17,11 @@ const classTypeLabel = {
 } as const;
 
 export default async function StudentLiveClassPage({ params }: PageProps) {
-  const session = await getServerSession(authOptions);
-  if (!session) {
-    redirect("/login");
-  }
-
   const currentUser = await getCurrentDatabaseUser();
   if (!currentUser) redirect("/login");
   const { id } = await params;
   const prisma = getPrisma();
 
-  await autoExpireClassIfNeeded(id);
 
   const klass = await prisma.class.findUnique({
     where: { id },
@@ -41,7 +32,7 @@ export default async function StudentLiveClassPage({ params }: PageProps) {
           id: true,
           title: true,
           enrollments: {
-            where: { studentId: session.user.id },
+            where: { studentId: currentUser.id },
             select: { id: true },
           },
         },
@@ -62,9 +53,9 @@ export default async function StudentLiveClassPage({ params }: PageProps) {
     notFound();
   }
 
-  const isAdmin = session.user.role === "ADMIN";
+  const isAdmin = currentUser.role === "ADMIN";
   const isAssignedTeacher = currentUser.role === "TEACHER" && canTeach(currentUser) && klass.teacherId === currentUser.id;
-  const isEnrolledStudent = session.user.role === "STUDENT" && klass.course.enrollments.length > 0 && (klass.sessionType === "COURSE" || klass.assignedStudentIds.includes(session.user.id));
+  const isEnrolledStudent = currentUser.role === "STUDENT" && klass.course.enrollments.length > 0 && (klass.sessionType === "COURSE" || klass.assignedStudentIds.includes(currentUser.id));
   const canAccessClass = isAdmin || isAssignedTeacher || isEnrolledStudent;
 
   if (!canAccessClass) {
@@ -74,9 +65,9 @@ export default async function StudentLiveClassPage({ params }: PageProps) {
   if (isEnrolledStudent && klass.status === "LIVE" && klass.classType === "YOUTUBE_LIVE") {
     const now = new Date();
     await prisma.classAttendance.upsert({
-      where: { classId_studentId: { classId: klass.id, studentId: session.user.id } },
+      where: { classId_studentId: { classId: klass.id, studentId: currentUser.id } },
       update: { lastSeenAt: now, leftAt: null },
-      create: { classId: klass.id, studentId: session.user.id, lastSeenAt: now },
+      create: { classId: klass.id, studentId: currentUser.id, lastSeenAt: now },
     });
   }
 
@@ -125,6 +116,8 @@ export default async function StudentLiveClassPage({ params }: PageProps) {
           />
         ) : null}
 
+        <div className="classroom-workspace">
+        <div className="classroom-media">
         {mediaError && (klass.status === "SCHEDULED" || klass.status === "LIVE") ? (
           <section style={noticeStyle}>
             <h2 style={noticeTitleStyle}>Live link needs attention.</h2>
@@ -173,6 +166,7 @@ export default async function StudentLiveClassPage({ params }: PageProps) {
           </section>
         ) : null}
 
+        </div>
         {klass.status === "LIVE" ? (
           <ClassQuestionsPanel
             classId={klass.id}
@@ -182,6 +176,7 @@ export default async function StudentLiveClassPage({ params }: PageProps) {
             isClassLive={klass.status === "LIVE"}
           />
         ) : null}
+        </div>
 
         {klass.status === "ENDED" ? (
           <section style={noticeStyle}>

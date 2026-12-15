@@ -2,7 +2,6 @@ import { saveSession, ScheduleError, studentSessionScope } from "@/lib/education
 import { NextResponse } from "next/server";
 import { getCurrentDatabaseUser, canTeach } from "@/lib/databaseAuth";
 import { getPrisma } from "@/lib/prisma";
-import { autoExpireClassIfNeeded } from "@/lib/education/liveClasses";
 import { parseClassMediaInput } from "@/lib/education/videoLinks";
 
 export async function GET() {
@@ -15,13 +14,6 @@ export async function GET() {
   if (user.role === "TEACHER" && !canTeach(user)) return NextResponse.json({ error: "Teacher account is pending approval" }, { status: 403 });
 
   const now = new Date();
-
-  // Auto-expire classes that passed their duration window.
-  const liveClasses = await prisma.class.findMany({
-    where: { status: "LIVE" },
-    select: { id: true },
-  });
-  await Promise.all(liveClasses.map((klass) => autoExpireClassIfNeeded(klass.id)));
 
   const baseWhere = {
     scheduledAt: { gte: new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000) },
@@ -94,11 +86,16 @@ export async function POST(req: Request) {
 
   const body = await req.json().catch(() => null);
   if (!body) return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
+  const startNow = body.startNow === true;
+  if (startNow && (req.headers.get("origin") !== new URL(req.url).origin ||
+    typeof body.requestKey !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(body.requestKey))) {
+    return NextResponse.json({ error: "Invalid start request" }, { status: 400 });
+  }
 
   const title = String(body.title ?? "").trim();
   const courseId = String(body.courseId ?? "").trim();
   const description = String(body.description ?? "").trim() || null;
-  const scheduledAtRaw = String(body.scheduledAt ?? "").trim();
+  const scheduledAtRaw = startNow ? new Date().toISOString() : String(body.scheduledAt ?? "").trim();
   const durationMinutes = Number(body.durationMinutes ?? 60);
   const media = parseClassMediaInput(body.classType, body.youtubeUrl, body.googleMeetUrl);
 
@@ -116,7 +113,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Invalid scheduledAt" }, { status: 400 });
   }
 
-  if (scheduledAt.getTime() <= Date.now()) {
+  if (!startNow && scheduledAt.getTime() <= Date.now()) {
     return NextResponse.json({ error: "scheduledAt must be in the future" }, { status: 400 });
   }
 
@@ -136,7 +133,7 @@ export async function POST(req: Request) {
   const subject = typeof body.subject === "string" ? body.subject.trim() : "";
   if (subject.length > 120) return NextResponse.json({ error: "Subject is too long" }, { status: 400 });
   try {
-    const result = await saveSession({ courseId, title, description, classType: media.value.classType, youtubeVideoId: media.value.youtubeVideoId, googleMeetUrl: media.value.googleMeetUrl, scheduledAt, durationMinutes, teacherId: course.teacherId, subject: subject || null, sessionType: body.sessionType || "COURSE", assignedStudentIds: body.assignedStudentIds || [] }, user);
+    const result = await saveSession({ courseId, title, description, classType: media.value.classType, youtubeVideoId: media.value.youtubeVideoId, googleMeetUrl: media.value.googleMeetUrl, scheduledAt, durationMinutes, teacherId: course.teacherId, subject: subject || null, sessionType: body.sessionType || "COURSE", assignedStudentIds: body.assignedStudentIds || [] }, user, undefined, startNow ? body.requestKey : undefined);
     return NextResponse.json({ class: result }, { status: 201 });
   } catch (error) {
     if (error instanceof ScheduleError) return NextResponse.json({ error: error.message }, { status: 409 });

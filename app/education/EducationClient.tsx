@@ -1,9 +1,11 @@
 "use client";
 
-import YouTubePlayer from "@/app/components/YouTubePlayer";
+import { fetchSection } from "@/lib/education/clientCache";
+import QuickClassDialog from "./QuickClassDialog";
 
 import Link from "next/link";
-import { BookOpenCheck, CalendarDays, CirclePlay, Pencil, Radio, Settings2, Trash2 } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { BookOpenCheck, CalendarDays, CirclePlay, Pencil, Radio, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAnalytics } from "@/app/components/AnalyticsProvider";
 import { extractYouTubeVideoId } from "@/lib/education/videoLinks";
@@ -31,7 +33,8 @@ const classTypeLabels: Record<ClassType, { title: string; platform: string; desc
   },
 };
 
-export default function EducationClient({ role, initialAction }: { role: Role; initialAction?: string }) {
+export default function EducationClient({ role, userId, initialAction }: { role: Role; userId: string; initialAction?: string }) {
+  const router = useRouter();
   const { track } = useAnalytics();
   const canManageClasses = role === "TEACHER" || role === "ADMIN";
   const [courses, setCourses] = useState<CourseItem[]>([]);
@@ -73,46 +76,31 @@ export default function EducationClient({ role, initialAction }: { role: Role; i
   const [deleteTarget, setDeleteTarget] = useState<{ type: "course" | "class"; id: string; title: string } | null>(null);
   const [deleting, setDeleting] = useState(false);
 
-  const loadData = useCallback(async (silent = false) => {
-    if (!silent) {
-      setLoading(true);
-    }
-    setError(null);
-    try {
-      const [coursesRes, classesRes, recordingsRes] = await Promise.all([
-        fetch("/api/education/courses", { cache: "no-store" }),
-        fetch("/api/education/classes", { cache: "no-store" }),
-        fetch("/api/education/recordings", { cache: "no-store" }),
-      ]);
-
-      const coursesJson = coursesRes.ok
-        ? ((await coursesRes.json().catch(() => ({}))) as { courses: CourseItem[] })
-        : { courses: [] as CourseItem[] };
-      const classesJson = classesRes.ok
-        ? ((await classesRes.json().catch(() => ({}))) as { classes: ClassItem[] })
-        : { classes: [] as ClassItem[] };
-      const recordingsJson = recordingsRes.ok
-        ? ((await recordingsRes.json().catch(() => ({}))) as { recordings: RecordingItem[] })
-        : { recordings: [] as RecordingItem[] };
-
-      if (!coursesRes.ok && !classesRes.ok && !recordingsRes.ok) {
-        throw new Error("Failed to load education data. Please check your connection and try again.");
-      }
-
-      setCourses(coursesJson.courses ?? []);
-      setClasses(classesJson.classes ?? []);
-      setRecordings(recordingsJson.recordings ?? []);
-      if ((coursesJson.courses?.length ?? 0) > 0) {
-        setSelectedCourseId((prev) => prev || coursesJson.courses[0].id);
-      }
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Unable to load education data");
-    } finally {
-      if (!silent) {
-        setLoading(false);
-      }
-    }
-  }, []);
+  const [quickOpen, setQuickOpen] = useState(initialAction === "start" && role !== "STUDENT");
+  const [tab, setTab] = useState("Overview");
+  const [search, setSearch] = useState("");
+  const [libraryCourse, setLibraryCourse] = useState("");
+  const [librarySubject, setLibrarySubject] = useState("");
+  const [libraryChapter, setLibraryChapter] = useState("");
+  const [classPage, setClassPage] = useState(0);
+  const [recordingPage, setRecordingPage] = useState(0);
+  const library = recordings.filter(r => (!libraryCourse || r.class.course.id === libraryCourse) &&
+    (!librarySubject || r.subject === librarySubject) && (!libraryChapter || r.chapter === libraryChapter) &&
+    (r.title + " " + (r.subject || "") + " " + (r.chapter || "")).toLowerCase().includes(search.toLowerCase()));
+  const loadData = useCallback(async (refresh = false, sections: ("courses" | "classes" | "recordings")[] = ["courses", "classes", "recordings"]) => {
+    await Promise.all(sections.map(async section => {
+      try {
+        const data = await fetchSection(userId, section, refresh) as Record<string, unknown>;
+        if (section === "courses") {
+          const list = data.courses as CourseItem[];
+          setCourses(list);
+          if (list.length) setSelectedCourseId(old => old || list[0].id);
+        } else if (section === "classes") setClasses(data.classes as ClassItem[]);
+        else setRecordings(data.recordings as RecordingItem[]);
+      } catch (e) { setError(e instanceof Error ? e.message : "Unable to load education"); }
+    }));
+    setLoading(false);
+  }, [userId]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => { void loadData(); }, 0);
@@ -120,14 +108,17 @@ export default function EducationClient({ role, initialAction }: { role: Role; i
   }, [loadData]);
 
   useEffect(() => {
-    if (role === "ADMIN") fetch("/api/admin/teachers").then((response) => response.json()).then((data) => setTeachers((data.teachers ?? []).map((teacher: { id: string; name: string | null; email: string }) => teacher)));
+    if (role === "ADMIN") fetch("/api/admin/teachers").then(response => response.json()).then(data => setTeachers(data.teachers ?? [])).catch(() => undefined);
   }, [role]);
 
   useEffect(() => {
-    const interval = window.setInterval(() => {
-      loadData(true).catch(() => undefined);
-    }, 20000);
-
+    let pending = false;
+    const refresh = async () => {
+      if (document.hidden || pending) return;
+      pending = true;
+      try { await loadData(true, ["classes"]); } finally { pending = false; }
+    };
+    const interval = window.setInterval(refresh, 60000);
     return () => window.clearInterval(interval);
   }, [loadData]);
 
@@ -163,7 +154,7 @@ export default function EducationClient({ role, initialAction }: { role: Role; i
       setCourseDescription("");
       setCourseTeacherId("");
       setEditingCourseId(null);
-      await loadData();
+      await loadData(true, ["courses"]);
       setManagerPanel(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Unable to create course");
@@ -190,7 +181,7 @@ export default function EducationClient({ role, initialAction }: { role: Role; i
     setDeleting(false);
     setDeleteTarget(null);
     if (!response.ok) return setError(data?.error ?? `Unable to delete ${deleteTarget.type}`);
-    await loadData();
+    await loadData(true, ["courses", "classes", "recordings"]);
   }
 
   async function handleSaveClass(e: React.FormEvent) {
@@ -221,7 +212,7 @@ export default function EducationClient({ role, initialAction }: { role: Role; i
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data?.error ?? "Unable to save class");
       resetClassForm();
-      await loadData();
+      await loadData(true, ["classes"]);
       setManagerPanel(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Unable to save class");
@@ -244,7 +235,8 @@ export default function EducationClient({ role, initialAction }: { role: Role; i
       if (editingClassId === klass.id) {
         resetClassForm();
       }
-      await loadData();
+      if (action === "start") router.push("/education/live/" + klass.id);
+      await loadData(true, ["classes"]);
     } catch (e) {
       setError(e instanceof Error ? e.message : `Unable to ${action} class`);
     } finally {
@@ -270,7 +262,7 @@ export default function EducationClient({ role, initialAction }: { role: Role; i
       setRecordingTitle("");
       setRecordingDescription("");
       setVideoUrl("");
-      await loadData();
+      await loadData(true, ["recordings"]);
       setManagerPanel(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Unable to add recording");
@@ -311,14 +303,20 @@ export default function EducationClient({ role, initialAction }: { role: Role; i
   return (
     <main style={pageStyle} className="education-page">
       <section style={shellStyle} className="education-shell">
-        <header className="education-intro">
-          <div>
-            <div style={eyebrowStyle}>Education</div>
-            <h1>Learn with guidance.<br /><span>Grow with sincerity.</span></h1>
-            <p>Join classes, return to recorded lessons, and keep your learning close at hand. Let knowledge shape both understanding and character.</p>
-          </div>
-          <span className="education-role"><Settings2 size={15} /> {role.charAt(0) + role.slice(1).toLowerCase()} access</span>
+        <header className="academy-heading">
+          <div><div style={eyebrowStyle}>SunniBrothers Academy</div>
+          <h1>{canManageClasses ? "Teaching workspace" : "Learning workspace"}</h1>
+          <p>{canManageClasses ? "Manage classes and connect with your students." : "Your classes, courses and tutorials."}</p></div>
         </header>
+        <nav className="academy-nav" aria-label="Academy sections">
+          {["Overview", "Live Classes", "Schedule", "Courses", ...(canManageClasses ? ["Students"] : []), "Recorded Tutorials"].map(item =>
+            <button key={item} aria-current={tab === item ? "page" : undefined} onClick={() => { setTab(item); setClassPage(0); setRecordingPage(0); }}>{item}</button>)}
+        </nav>
+        {tab === "Overview" && <div className="academy-stats">
+          <article><strong>{classes.filter(c => new Date(c.scheduledAt).toLocaleDateString("en-IN",{timeZone:"Asia/Kolkata"}) === new Date().toLocaleDateString("en-IN",{timeZone:"Asia/Kolkata"})).length}</strong><span>Today’s classes</span></article>
+          <article><strong>{classes.filter(c => c.status === "LIVE").length}</strong><span>Live now</span></article>
+          <article><strong>{courses.length}</strong><span>Courses</span></article>
+        </div>}
 
         {error ? <div style={errorStyle} role="alert">{error}</div> : null}
 
@@ -339,8 +337,9 @@ export default function EducationClient({ role, initialAction }: { role: Role; i
           )}
         </section>
 
-        {canManageClasses ? <div className="sba-toolbar education-management"><div><strong>Teaching workspace</strong><p style={{marginTop:3,color:"#6c7d74",fontSize:12}}>Create only when you need to; keep the schedule in focus.</p></div><div className="sba-toolbar-group"><button className="site-btn-secondary" onClick={() => { setEditingCourseId(null); setCourseTitle(""); setCourseDescription(""); setCourseTeacherId(""); setManagerPanel("course"); }}>New course</button><button className="site-btn-primary" onClick={() => { resetClassForm(); setManagerPanel("class"); }}>Schedule class</button><button className="site-btn-secondary" onClick={() => setManagerPanel("recording")}>Add YouTube recording</button></div></div> : null}
+        {canManageClasses ? <div className="sba-toolbar education-management"><div><strong>Teaching workspace</strong><p style={{marginTop:3,color:"#6c7d74",fontSize:12}}>Create only when you need to; keep the schedule in focus.</p></div><div className="sba-toolbar-group"><button className="site-btn-secondary" onClick={() => { setEditingCourseId(null); setCourseTitle(""); setCourseDescription(""); setCourseTeacherId(""); setManagerPanel("course"); }}>New course</button><button className="site-btn-primary" onClick={() => setQuickOpen(true)}>Start Live Class</button><button className="site-btn-secondary" onClick={() => { resetClassForm(); setManagerPanel("class"); }}>Schedule class</button><button className="site-btn-secondary" onClick={() => setManagerPanel("recording")}>Add YouTube recording</button></div></div> : null}
 
+        {quickOpen && <QuickClassDialog courses={courses} onClose={() => setQuickOpen(false)} onSaved={() => { void loadData(true, ["classes"]); }} />}
         {canManageClasses && managerPanel ? (
           <div className="sba-dialog-backdrop" onMouseDown={() => setManagerPanel(null)}><div className="sba-dialog" onMouseDown={(event) => event.stopPropagation()}>
             {managerPanel === "course" ? <form onSubmit={handleCreateCourse}>
@@ -412,7 +411,7 @@ export default function EducationClient({ role, initialAction }: { role: Role; i
                     <span style={fieldLabelStyle}>YouTube Live URL</span>
                     <input value={youtubeLiveUrl} onChange={(e) => setYoutubeLiveUrl(e.target.value)} required placeholder="https://youtube.com/live/VIDEO_ID" style={inputStyle} />
                     <span style={helpTextStyle}>Create your broadcast in <a href="https://studio.youtube.com/" target="_blank" rel="noopener noreferrer">YouTube Studio</a>, then paste its URL here. Starting the SBA classroom does not start the YouTube broadcast.</span>
-                    {extractYouTubeVideoId(youtubeLiveUrl) ? <YouTubePlayer videoId={extractYouTubeVideoId(youtubeLiveUrl)!} title="Broadcast preview" /> : youtubeLiveUrl ? <span style={helpTextStyle}>Enter a valid YouTube URL to preview it.</span> : null}
+                    {!extractYouTubeVideoId(youtubeLiveUrl) && youtubeLiveUrl ? <span style={helpTextStyle}>Enter a valid YouTube URL to preview it.</span> : null}
                     <span style={helpTextStyle}>Start your broadcast in YouTube Studio separately, then start the classroom on SBA. Unlisted videos can be shared outside SBA.</span>
                     <a href="https://studio.youtube.com/" target="_blank" rel="noopener noreferrer">Open YouTube Studio</a>
                     {youtubeLiveUrl && !extractYouTubeVideoId(youtubeLiveUrl) ? <span role="alert" style={{ color: "#991b1b" }}>Enter a valid YouTube watch, live, or short URL.</span> : null}
@@ -453,7 +452,7 @@ export default function EducationClient({ role, initialAction }: { role: Role; i
           </div></div>
         ) : null}
 
-        <section style={panelStyle} className="education-section">
+        {(tab === "Overview" || tab === "Courses" || tab === "Students") && <section style={panelStyle} className="education-section">
           <div style={smallLabelStyle}>Courses</div>
           <h2 style={sectionTitleStyle}>{role === "STUDENT" ? "My courses and catalog." : "Course catalog."}</h2>
           {loading ? <p style={mutedStyle}>Loading courses...</p> : courses.length === 0 ? <p style={mutedStyle}>No courses available yet.</p> : (
@@ -469,9 +468,9 @@ export default function EducationClient({ role, initialAction }: { role: Role; i
               ))}
             </div>
           )}
-        </section>
+        </section>}
 
-        <section style={panelStyle} className="education-section">
+        {(tab === "Overview" || tab === "Live Classes" || tab === "Schedule") && <section style={panelStyle} className="education-section">
           <div style={smallLabelStyle}>Upcoming Classes</div>
           <h2 style={sectionTitleStyle}>Live class schedule.</h2>
           {canManageClasses && <><p>{classes.filter(c=>c.sessionType==="INDIVIDUAL").length} individual · {classes.filter(c=>c.sessionType==="GROUP").length} group sessions · {classes.filter(c=>new Date(c.scheduledAt).toLocaleDateString("en-IN",{timeZone:"Asia/Kolkata"})===new Date().toLocaleDateString("en-IN",{timeZone:"Asia/Kolkata"})).length} classes today</p><div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(150px,1fr))",gap:8,marginTop:12}}>{([['teacher','Teacher',classes.map(c=>[c.teacher.email,c.teacher.name||c.teacher.email])],['course','Course',classes.map(c=>[c.course.id,c.course.title])],['subject','Subject',classes.filter(c=>c.subject).map(c=>[c.subject!,c.subject!])],['provider','Provider',[['GOOGLE_MEET','Google Meet'],['YOUTUBE_LIVE','YouTube Live']]],['session','Session type',['COURSE','INDIVIDUAL','GROUP','DOUBT_CLEARING'].map(s=>[s,s])],['status','Status',['SCHEDULED','LIVE','ENDED','CANCELLED'].map(s=>[s,s])],['student','Student',classes.flatMap(c=>(c.course.enrollments||[]).map(e=>[e.studentId,e.student.name||e.studentId]))]] as [string,string,string[][]][]).map(([key,label,options])=><label key={key} style={{display:"grid",gap:5,minWidth:0}}>{label}<select style={{width:"100%"}} aria-label={`Filter by ${label.toLowerCase()}`} value={filters[key]||""} onChange={e=>setFilters(old=>({...old,[key]:e.target.value}))}><option value="">All</option>{[...new Map(options.map(o=>[o[0],o])).values()].map(([value,text])=><option value={value} key={value}>{text}</option>)}</select></label>)}</div></>}
@@ -479,7 +478,7 @@ export default function EducationClient({ role, initialAction }: { role: Role; i
           {!loading && classes.length > 0 && filteredClasses.length === 0 && <p>No sessions match these filters.</p>}
           {loading ? <p style={mutedStyle}>Loading classes...</p> : classes.length === 0 ? <p style={mutedStyle}>No upcoming classes yet.</p> : (
             <div style={{ display: "grid", gap: 16, marginTop: 20 }}>
-              {filteredClasses.map((klass) => {
+              {filteredClasses.slice(classPage*12,(classPage+1)*12).map((klass) => {
                 const mediaError = canManageClasses ? getClassMediaError(klass) : null;
 
                 return (
@@ -531,16 +530,21 @@ export default function EducationClient({ role, initialAction }: { role: Role; i
               })}
             </div>
           )}
-        </section>
+          {filteredClasses.length > 12 && <div className="academy-nav"><button disabled={!classPage} onClick={() => setClassPage(p=>p-1)}>Previous</button><button disabled={(classPage+1)*12 >= filteredClasses.length} onClick={() => setClassPage(p=>p+1)}>Next</button></div>}
+        </section>}
 
-        <section style={panelStyle} className="education-section">
+        {(tab === "Overview" || tab === "Recorded Tutorials") && <section style={panelStyle} className="education-section">
           <div style={smallLabelStyle}>Recorded Sessions</div>
           <h2 style={sectionTitleStyle}>Lesson library.</h2>
+          <div className="academy-filters">
+            <input aria-label="Search tutorials" placeholder="Search tutorials" value={search} onChange={e => { setSearch(e.target.value); setRecordingPage(0); }} />
+            {([["Course",libraryCourse,setLibraryCourse,recordings.map(r=>[r.class.course.id,r.class.course.title])],["Subject",librarySubject,setLibrarySubject,recordings.filter(r=>r.subject).map(r=>[r.subject!,r.subject!])],["Chapter",libraryChapter,setLibraryChapter,recordings.filter(r=>r.chapter).map(r=>[r.chapter!,r.chapter!])]] as [string,string,(v:string)=>void,string[][]][]).map(([label,value,set,options]) => <select key={label} aria-label={label} value={value} onChange={e=>{set(e.target.value);setRecordingPage(0);}}><option value="">All {label.toLowerCase()}s</option>{[...new Map(options.map(o=>[o[0],o[1]])).entries()].map(([id,name])=><option key={id} value={id}>{name}</option>)}</select>)}
+          </div>
           {loading ? <p style={mutedStyle}>Loading recordings...</p> : recordings.length === 0 ? <p style={mutedStyle}>No recordings uploaded yet.</p> : (
             <div style={{ display: "grid", gap: 18, gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", marginTop: 20 }}>
-              {recordings.map((rec) => (
+              {library.slice(recordingPage*12,(recordingPage+1)*12).map((rec) => (
                 <article key={rec.id} style={contentCardStyle}>
-                  {rec.youtubeVideoId || extractYouTubeVideoId(rec.videoUrl) ? <YouTubePlayer videoId={(rec.youtubeVideoId || extractYouTubeVideoId(rec.videoUrl))!} title={rec.title} /> : <div style={{ aspectRatio: "16 / 9", overflow: "hidden", borderRadius: 18, background: "#eef2ef" }}>{rec.videoUrl.match(/\.(mp4|webm|ogg)$/i) || rec.videoUrl.startsWith("/uploads/") ? <video src={rec.videoUrl} controls style={{ width: "100%", height: "100%" }} /> : <p>External recording link</p>}</div>}
+                  {(rec.youtubeVideoId || extractYouTubeVideoId(rec.videoUrl)) ? <img loading="lazy" alt="" src={"https://i.ytimg.com/vi/" + (rec.youtubeVideoId || extractYouTubeVideoId(rec.videoUrl)) + "/hqdefault.jpg"} style={{width:"100%",aspectRatio:"16/9",objectFit:"cover",borderRadius:12}} /> : <p>Recording</p>}
                   <h3 style={{ marginTop: 14, fontSize: 24, lineHeight: 1.04, color: "#173127", fontFamily: "var(--font-playfair), Georgia, serif" }}>{rec.title}</h3>
                   <p style={{ marginTop: 8, color: "#586a62", lineHeight: 1.7 }}>{rec.description || "No description"}</p>
                   <p style={{ marginTop: 10, color: "#7a8a83", fontSize: 14 }}>Course: {rec.class.course.title} · {rec.subject || "General"} · {rec.chapter || rec.class.title}</p>
@@ -549,7 +553,8 @@ export default function EducationClient({ role, initialAction }: { role: Role; i
               ))}
             </div>
           )}
-        </section>
+          {library.length > 12 && <div className="academy-nav"><button disabled={!recordingPage} onClick={()=>setRecordingPage(p=>p-1)}>Previous</button><button disabled={(recordingPage+1)*12 >= library.length} onClick={()=>setRecordingPage(p=>p+1)}>Next</button></div>}
+        </section>}
         <SbaConfirmDialog open={!!deleteTarget} title={`Delete ${deleteTarget?.title ?? "item"}?`} description={deleteTarget?.type === "course" ? "Courses with classes or enrollments are retained to protect learning history." : "Classes with attendance, questions, or recordings are cancelled instead of being destroyed."} confirmLabel="Continue" busy={deleting} onCancel={() => setDeleteTarget(null)} onConfirm={handleDelete}/>
       </section>
 

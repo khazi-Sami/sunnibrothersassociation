@@ -9,11 +9,20 @@ export function assignedToSession(item: { sessionType: string; assignedStudentId
 }
 export class ScheduleError extends Error {}
 
-export async function saveSession(data: Prisma.ClassUncheckedCreateInput, actor: { id: string; role: string }, id?: string) {
+export async function saveSession(data: Prisma.ClassUncheckedCreateInput, actor: { id: string; role: string }, id?: string, startKey?: string) {
   return getPrisma().$transaction(async tx => {
     // One shared transaction lock serializes scheduling checks and writes, including
     // across serverless instances. Reads occur after the lock at READ COMMITTED.
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(89340122)`;
+    if (startKey) {
+      const previous = await tx.class.findUnique({ where: { id: startKey } });
+      if (previous) {
+        const ownedCourse = await tx.course.findUnique({ where: { id: data.courseId }, select: { teacherId: true } });
+        if (previous.courseId !== data.courseId || previous.teacherId !== ownedCourse?.teacherId ||
+          (actor.role !== "ADMIN" && previous.teacherId !== actor.id)) throw new ScheduleError("Request key is unavailable");
+        return previous;
+      }
+    }
     const existing = id ? await tx.class.findUnique({ where: { id } }) : null;
     if (id && (!existing || (actor.role !== "ADMIN" && existing.teacherId !== actor.id) || !["SCHEDULED", "LIVE"].includes(existing.status))) throw new ScheduleError("Class is not editable");
     const course = await tx.course.findUnique({ where: { id: data.courseId }, include: { enrollments: { include: { student: { select: { isActive: true, role: true } } } } } });
@@ -37,9 +46,9 @@ export async function saveSession(data: Prisma.ClassUncheckedCreateInput, actor:
       const otherIds = other.sessionType === "COURSE" ? other.course.enrollments.map(e => e.studentId) : other.assignedStudentIds;
       if (other.teacherId === course.teacherId || participants.some(s => otherIds.includes(s))) throw new ScheduleError("Schedule conflicts with a teacher or student's existing session");
     }
-    const value = { ...data, teacherId: course.teacherId, sessionType, assignedStudentIds: sessionType === "COURSE" ? [] : ids };
+    const value = { ...data, ...(startKey ? { id: startKey, status: "LIVE" as const } : {}), teacherId: course.teacherId, sessionType, assignedStudentIds: sessionType === "COURSE" ? [] : ids };
     const saved = id ? await tx.class.update({ where: { id }, data: value }) : await tx.class.create({ data: value });
-    if (!id && participants.length) await tx.studentNotification.createMany({ data: participants.map(studentId => ({ studentId, type: "UPCOMING_CLASS", title: "Upcoming class scheduled", message: `${saved.title} has been scheduled. Open your class schedule for details.` })) });
+    if (!id && participants.length) await tx.studentNotification.createMany({ data: participants.map(studentId => ({ studentId, type: startKey ? "LIVE_CLASS" : "UPCOMING_CLASS", title: startKey ? "Class is live" : "Upcoming class scheduled", message: startKey ? `${saved.title} is live. Open your classroom.` : `${saved.title} has been scheduled. Open your class schedule for details.` })) });
     return saved;
   }, { timeout: 15000 });
 }

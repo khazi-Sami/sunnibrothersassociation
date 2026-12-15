@@ -52,7 +52,7 @@ export default async function DashboardPage() {
           <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
             <Link className="site-btn-primary" href={liveClass ? `/education/live/${liveClass.id}` : "/education"}>{liveClass ? teacher ? "Open classroom" : liveClass.classType === "GOOGLE_MEET" ? "Join Meeting" : "Join class" : teacher ? "Go to classes" : "Continue learning"}</Link>
             {teacher && nextClass && !liveClass && <Link className="site-btn-primary" href={`/education/live/${nextClass.id}`}>Go live</Link>}
-            {teacher && <Link className="site-btn-secondary" href="/education?action=schedule">Schedule class</Link>}
+            {teacher && <><Link className="site-btn-primary" href="/education?action=start">Start Live Class</Link><Link className="site-btn-secondary" href="/education?action=schedule">Schedule class</Link></>}
           </div>
         </section>
         {recentTutorial && <section className="interior-panel" style={{ marginBottom: 20 }}><div className="site-section-label">Continue learning</div><h2>{recentTutorial.recording.title}</h2><Link className="site-btn-secondary" href={`/education/recordings/${recentTutorial.recording.id}`}>Continue tutorial</Link></section>}
