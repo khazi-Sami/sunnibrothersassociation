@@ -2,8 +2,12 @@ import { PrismaClient } from "@prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { Pool } from "pg";
 
-const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient };
+const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient; prismaInitializationMs?: number };
 let pool: Pool | undefined;
+
+export function prismaInitializationMs() {
+  return globalForPrisma.prismaInitializationMs ?? null;
+}
 
 export function getPrisma() {
   // Generic preview variables still include production credentials. Only this
@@ -27,6 +31,7 @@ export function getPrisma() {
     throw new Error("DATABASE_URL is not set");
   }
 
+  const started = performance.now();
   pool ??= new Pool({ connectionString, max: 5, idleTimeoutMillis: 10000, connectionTimeoutMillis: 10000 });
   const adapter = new PrismaPg(pool);
 
@@ -36,6 +41,7 @@ export function getPrisma() {
   });
 
   globalForPrisma.prisma = prisma;
+  globalForPrisma.prismaInitializationMs = Math.round((performance.now() - started) * 100) / 100;
 
   return prisma;
 }

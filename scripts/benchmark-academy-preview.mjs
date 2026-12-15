@@ -126,11 +126,8 @@ try {
       console.log(JSON.stringify({operation:'concurrentScheduling',deduplication:'PASS',conflict:'PASS'}));
       const browser=await chromium.launch();
       try {
-        const context=await browser.newContext();
+        const context=await browser.newContext({storageState:await tctx.storageState()});
         const page=await context.newPage();
-        await page.goto(share);await page.goto(base+'/login');
-        await page.locator('#login-email').fill(teacher.email);await page.locator('#login-password').fill(teacher.password);
-        await Promise.all([page.waitForURL(/dashboard/),page.locator('button[type=submit]').click()]);
         const cold=await elapsed(()=>page.goto(base+'/dashboard'));
         await page.getByRole('link',{name:'Go to classes'}).waitFor();
         const [firstNav]=await elapsed(async()=>{await page.getByRole('link',{name:'Go to classes'}).click();await page.getByRole('button',{name:'Start Live Class',exact:true}).waitFor()});
