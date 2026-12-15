@@ -14,18 +14,20 @@ try{
  const teacher=await login('teacher1@example.test');
  for(const [index,type] of ['INDIVIDUAL','GROUP'].entries()){
   await teacher.page.goto(base+'/education?action=schedule');
-  await teacher.page.locator('#create-live-class select[aria-label="Course"]').selectOption('demo-course-0');
-  await teacher.page.getByLabel('Title',{exact:true}).fill('Browser tuition '+type);
-  await teacher.page.getByLabel('Subject',{exact:true}).fill('Algebra');
-  await teacher.page.locator('#create-live-class').getByLabel('Session type',{exact:true}).selectOption(type);
-  await teacher.page.getByRole('checkbox',{name:'Demo student 1',exact:true}).check();
-  if(type==='GROUP')await teacher.page.getByRole('checkbox',{name:'Demo student 2',exact:true}).check();
-  await teacher.page.getByLabel('Date (IST)',{exact:true}).fill(new Date(Date.now()+25*86400000).toISOString().slice(0,10));
-  await teacher.page.getByLabel('Time (India Standard Time)',{exact:true}).fill(index?'14:00':'12:00');
-  await teacher.page.getByRole('button',{name:/Google Meet Interactive Class/}).click();
-  await teacher.page.getByLabel('Google Meet URL',{exact:false}).fill('https://meet.google.com/abc-defg-hij');
+  await teacher.page.waitForLoadState('networkidle');
+  const form=teacher.page.locator('form#create-live-class:visible').last();
+  await form.getByLabel('Course',{exact:true}).selectOption('demo-course-0');
+  await form.getByLabel('Title',{exact:true}).fill('Browser tuition '+type);
+  await form.getByLabel('Subject',{exact:true}).fill('Algebra');
+  await form.getByLabel('Session type',{exact:true}).selectOption(type);
+  await form.getByRole('checkbox',{name:'Demo student 1',exact:true}).check();
+  if(type==='GROUP')await form.getByRole('checkbox',{name:'Demo student 2',exact:true}).check();
+  await form.getByLabel('Date (IST)',{exact:true}).fill(new Date(Date.now()+25*86400000).toISOString().slice(0,10));
+  await form.getByLabel('Time (India Standard Time)',{exact:true}).fill(index?'14:00':'12:00');
+  await form.getByRole('button',{name:/Google Meet Interactive Class/}).click();
+  await form.getByLabel('Google Meet URL',{exact:false}).fill('https://meet.google.com/abc-defg-hij');
   for(const width of [1440,1024,768,390]){await teacher.page.setViewportSize({width,height:900});const overflow=await teacher.page.evaluate(()=>document.documentElement.scrollWidth>document.documentElement.clientWidth);assert.equal(overflow,false,`form overflow ${width}`);await teacher.page.screenshot({path:`/tmp/sba-meet-qa/${type}-${width}.png`,fullPage:true})}
-  const response=teacher.page.waitForResponse(r=>r.url().endsWith('/api/education/classes')&&r.request().method()==='POST');await teacher.page.getByRole('button',{name:'Publish Class',exact:true}).click();const r=await response;assert.equal(r.status(),201,await r.text());ids.push((await r.json()).class.id);await teacher.page.locator('.sba-dialog-backdrop').waitFor({state:'hidden'});
+  const response=teacher.page.waitForResponse(r=>r.url().endsWith('/api/education/classes')&&r.request().method()==='POST');await form.getByRole('button',{name:'Publish Class',exact:true}).click();const r=await response;assert.equal(r.status(),201,await r.text());ids.push((await r.json()).class.id);await teacher.page.locator('.sba-dialog-backdrop').waitFor({state:'hidden'});
  }
  const admin=await login('admin1@example.test');await admin.page.goto(base+'/education');
  const learnerFilter=await prisma.user.findUnique({where:{email:'student1@example.test'}});
