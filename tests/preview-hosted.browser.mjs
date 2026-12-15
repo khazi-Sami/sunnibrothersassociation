@@ -95,7 +95,7 @@ try {
     console.error(`Hosted class refresh: API ${observed.status()}, page ${(await student.page.locator('body').innerText()).slice(-500)}`);
     throw error;
   }
-  const joined = await student.context.request.post(`${base}/api/education/classes/${classId}/join`, { maxRedirects: 0 });
+  const joined = await student.context.request.post(`${base}/api/education/classes/${classId}/join`, { maxRedirects: 0, headers: { origin: base } });
   assert.equal(joined.status(), 303);
   assert.equal(joined.headers().location, 'https://meet.google.com/abc-defg-hij');
   assert.ok((await prisma.classAttendance.findUnique({ where: { classId_studentId: { classId, studentId: studentUser.id } } })).joinClickedAt);
