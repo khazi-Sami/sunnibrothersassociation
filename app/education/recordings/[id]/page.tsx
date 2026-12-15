@@ -1,9 +1,7 @@
 import YouTubePlayer from "@/app/components/YouTubePlayer";
 import type { CSSProperties } from "react";
 import Link from "next/link";
-import { getServerSession } from "next-auth";
 import { notFound, redirect } from "next/navigation";
-import { authOptions } from "@/lib/auth";
 import { getPrisma } from "@/lib/prisma";
 import { getCurrentDatabaseUser, canTeach } from "@/lib/databaseAuth";
 import TutorialProgress from "@/app/components/TutorialProgress";
@@ -12,11 +10,6 @@ import { extractYouTubeVideoId, isValidYouTubeVideoId } from "@/lib/education/vi
 type PageProps = { params: Promise<{ id: string }> };
 
 export default async function RecordingPage({ params }: PageProps) {
-  const session = await getServerSession(authOptions);
-  if (!session) {
-    redirect("/login");
-  }
-
   const user = await getCurrentDatabaseUser();
   if (!user) redirect("/login");
   const { id } = await params;
@@ -33,7 +26,7 @@ export default async function RecordingPage({ params }: PageProps) {
               id: true,
               title: true,
               enrollments: {
-                where: { studentId: session.user.id },
+                where: { studentId: user.id },
                 select: { id: true },
               },
             },
@@ -53,7 +46,7 @@ export default async function RecordingPage({ params }: PageProps) {
 
   const isAdmin = user.role === "ADMIN";
   const isAssignedTeacher = user.role === "TEACHER" && canTeach(user) && recording.class.teacherId === user.id;
-  const isEnrolledStudent = user.role === "STUDENT" && recording.class.course.enrollments.length > 0 && (recording.class.sessionType === "COURSE" || recording.class.assignedStudentIds.includes(session.user.id));
+  const isEnrolledStudent = user.role === "STUDENT" && recording.class.course.enrollments.length > 0 && (recording.class.sessionType === "COURSE" || recording.class.assignedStudentIds.includes(user.id));
 
   if (!isAdmin && !isAssignedTeacher && !isEnrolledStudent) {
     return <AccessDenied />;

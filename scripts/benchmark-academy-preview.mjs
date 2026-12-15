@@ -3,7 +3,7 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import bcrypt from 'bcrypt';
 import { randomUUID, randomBytes } from 'node:crypto';
 import { readFileSync, writeFileSync, unlinkSync } from 'node:fs';
-import { request, chromium } from 'playwright';
+import { request } from 'playwright';
 import assert from 'node:assert/strict';
 import { performance } from 'node:perf_hooks';
 
@@ -88,7 +88,7 @@ try {
     const elapsed=async fn=>{const t=performance.now();const result=await fn();return [Math.round(performance.now()-t),result]};
     try {
       // Recover only live classrooms created by an interrupted benchmark run.
-      await db.class.updateMany({where:{courseId:{in:f.courseIds},status:'LIVE'},data:{status:'ENDED'}});
+      if (mode !== 'baseline-read') await db.class.updateMany({where:{courseId:{in:f.courseIds},status:'LIVE'},data:{status:'ENDED'}});
       const tctx=await login(teacher.email,teacher.password);
       const sctx=await login('perf-'+f.run+'-0@example.test',f.password);
       if (mode !== 'baseline-start') for(const [role,ctx] of [['teacher',tctx],['student',sctx]]) {
@@ -124,23 +124,6 @@ try {
       const concurrent=await Promise.all([post(tctx,'/api/education/classes',scheduled),post(tctx,'/api/education/classes',scheduled)]);
       assert.deepEqual(concurrent.map(r=>r.status()).sort(),[201,409]);
       console.log(JSON.stringify({operation:'concurrentScheduling',deduplication:'PASS',conflict:'PASS'}));
-      const browser=await chromium.launch();
-      try {
-        const context=await browser.newContext({storageState:await tctx.storageState()});
-        const page=await context.newPage();
-        const cold=await elapsed(()=>page.goto(base+'/dashboard'));
-        await page.getByRole('link',{name:'Go to classes'}).waitFor();
-        const [firstNav]=await elapsed(async()=>{await page.getByRole('link',{name:'Go to classes'}).click();await page.getByRole('button',{name:'Start Live Class',exact:true}).waitFor()});
-        await page.goBack();
-        await page.getByRole('link',{name:'Go to classes'}).waitFor();
-        const [nav]=await elapsed(async()=>{await page.getByRole('link',{name:'Go to classes'}).click();await page.getByRole('button',{name:'Start Live Class',exact:true}).waitFor()});
-        await page.evaluate(()=>{window.__feedbackMs=null;document.addEventListener('click',()=>{const t=performance.now();requestAnimationFrame(()=>{window.__feedbackMs=performance.now()-t})},{once:true,capture:true})});
-        await page.getByRole('button',{name:'Start Live Class',exact:true}).click();
-        await page.getByRole('dialog').waitFor();
-        const feedback=await page.evaluate(()=>window.__feedbackMs);
-        console.log(JSON.stringify({operation:'browserNavigation',dashboardDocumentMs:cold[0],firstToEducationMs:firstNav,repeatToEducationMs:nav,buttonFrameMs:Math.round(feedback)}));
-        await context.close();
-      } finally {await browser.close()}
       }
       }
     } finally {for(const c of contexts) await c.dispose()}

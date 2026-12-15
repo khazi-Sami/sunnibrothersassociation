@@ -19,15 +19,34 @@ try {
   const page=await context.newPage();
   async function measure(fn){const t=performance.now();await fn();return Math.round(performance.now()-t)}
   const dashboard=await measure(async()=>{await page.goto(base+'/dashboard');await page.getByRole('link',{name:'Go to classes'}).waitFor()});
-  const first=await measure(async()=>{await page.getByRole('link',{name:'Go to classes'}).click();await page.getByRole('button',{name:'Start Live Class',exact:true}).waitFor()});
-  await page.goBack();
-  await page.getByRole('link',{name:'Go to classes'}).waitFor();
-  const repeat=await measure(async()=>{await page.getByRole('link',{name:'Go to classes'}).click();await page.getByRole('button',{name:'Start Live Class',exact:true}).waitFor()});
+  await page.waitForLoadState('networkidle');
+  const navigationSamples=[];
+  for(let i=0;i<3;i++){
+    await page.evaluate(()=>{
+      window.navMs=null;
+      document.addEventListener('click',()=>{
+        const t=performance.now();
+        const observer=new MutationObserver(()=>{
+          if([...document.querySelectorAll('h3')].some(b=>b.textContent?.includes('Algebra Basics'))){
+            observer.disconnect();requestAnimationFrame(()=>{window.navMs=Math.round(performance.now()-t)});
+          }
+        });
+        observer.observe(document.body,{subtree:true,childList:true});
+      },{once:true,capture:true});
+    });
+    await page.getByRole('link',{name:'Go to classes'}).click();
+    await page.waitForFunction(()=>window.navMs!==null);
+    navigationSamples.push(await page.evaluate(()=>window.navMs));
+    await page.goBack();
+    await page.getByRole('link',{name:'Go to classes'}).waitFor();
+    await page.waitForLoadState('networkidle');
+  }
+  await page.getByRole('link',{name:'Go to classes'}).click();
   await page.evaluate(()=>{window.__feedbackMs=null;document.addEventListener('click',()=>{const t=performance.now();requestAnimationFrame(()=>{window.__feedbackMs=performance.now()-t})},{once:true,capture:true})});
   await page.getByRole('button',{name:'Start Live Class',exact:true}).click();
   await page.getByRole('dialog').waitFor();
   const feedback=await page.evaluate(()=>window.__feedbackMs);
-  console.log(JSON.stringify({operation:'chromiumNavigation',dashboardReadyMs:dashboard,firstNavigationMs:first,repeatNavigationMs:repeat,buttonFrameMs:Math.round(feedback)}));
+  console.log(JSON.stringify({operation:'chromiumNavigation',dashboardReadyMs:dashboard,clickToCoursePaintMs:navigationSamples,buttonFrameMs:Math.round(feedback)}));
   for(const width of [390,768,1440]){
     await page.setViewportSize({width,height:900});
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>document.documentElement.clientWidth),false);
