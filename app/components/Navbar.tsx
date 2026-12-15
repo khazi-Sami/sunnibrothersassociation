@@ -58,6 +58,7 @@ function AccountLinks({ role, mobile, onClose }: { role: "ADMIN" | "TEACHER" | "
     {role === "ADMIN" ? <Link href="/admin/attendance" onClick={onClose}>Attendance</Link> : null}
     {role === "TEACHER" ? <Link href="/teacher/attendance" onClick={onClose}>Attendance</Link> : null}
     {role === "STUDENT" ? <Link href="/attendance" onClick={onClose}>My Attendance</Link> : null}
+    {role !== "ADMIN" && <Link href="/centre/attendance" onClick={onClose}>Centre attendance</Link>}
     <Link href="/profile" onClick={onClose}>My Profile</Link>
     <button type="button" onClick={() => { onClose(); void signOut({ callbackUrl: "/" }); }}>Sign out</button>
   </div>;

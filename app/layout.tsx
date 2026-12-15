@@ -1,4 +1,5 @@
 import "./authenticated.css";
+import "./centre.css";
 import Providers from "./providers";
 import Navbar from "./components/Navbar";
 import SiteFooter from "./components/SiteFooter";

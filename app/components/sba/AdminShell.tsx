@@ -2,11 +2,11 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BarChart3, Bell, BookOpen, CalendarDays, CalendarRange, GraduationCap, HandHeart, House, LayoutDashboard, Menu, Users, WalletCards, X } from "lucide-react";
+import { BarChart3, Bell, BookOpen, CalendarDays, CalendarRange, School, GraduationCap, HandHeart, House, LayoutDashboard, Menu, Users, WalletCards, X } from "lucide-react";
 import { useState } from "react";
 
 const links = [
-  ["Overview", "/admin", LayoutDashboard], ["Students", "/admin/students", GraduationCap], ["Teachers", "/admin/teachers", Users],
+  ["Overview", "/admin", LayoutDashboard], ["Education centre", "/admin/centre", School], ["Students", "/admin/students", GraduationCap], ["Teachers", "/admin/teachers", Users],
   ["Courses & classes", "/education", BookOpen], ["Families", "/admin/families", House], ["Attendance", "/admin/attendance", CalendarRange],
   ["Assistance", "/admin/assistance", HandHeart], ["Finance & salaries", "/admin/finance", WalletCards],
   ["Analytics", "/admin/analytics", BarChart3], ["Calendar", "/calendar", CalendarDays], ["Notifications", "/admin/notifications", Bell],

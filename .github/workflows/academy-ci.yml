@@ -45,6 +45,8 @@ jobs:
           npm run test:admin-crud
           node --test tests/education-lifecycle.test.mjs
           node tests/preview-database-guard.test.cjs
+          npx tsx tests/centre.integration.ts
+          CENTRE_SEED=1 npx tsx scripts/seed-centre-demo.ts
       - run: npx playwright install --with-deps chromium
       - name: Start isolated application
         run: |
@@ -56,3 +58,4 @@ jobs:
       - run: node tests/account-recovery.integration.mjs
       - run: node tests/meet.integration.mjs
       - run: node tests/meet.browser.mjs
+      - run: node tests/centre.browser.mjs
