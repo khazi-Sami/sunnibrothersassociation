@@ -26,13 +26,15 @@ export async function GET() {
     include: {
       class: { select: { id: true, title: true, scheduledAt: true, course: { select: { id: true, title: true } } } },
       createdBy: { select: { name: true, email: true } },
+      progress: { where: { studentId: user.id }, select: { completed: true } },
     },
   });
 
   return NextResponse.json({ recordings: recordings.map((recording) => {
     const videoId = recording.youtubeVideoId && isValidYouTubeVideoId(recording.youtubeVideoId)
       ? recording.youtubeVideoId : extractYouTubeVideoId(recording.videoUrl);
-    return { ...recording, youtubeVideoId: videoId, videoUrl: videoId ? normalizeYouTubeWatchUrl(videoId) : "", thumbnailUrl: null };
+    const { progress, ...item } = recording;
+    return { ...item, completed: progress[0]?.completed ?? false, youtubeVideoId: videoId, videoUrl: videoId ? normalizeYouTubeWatchUrl(videoId) : "", thumbnailUrl: null };
   }) });
 }
 

@@ -18,7 +18,7 @@ type ClassLifecycleAction = "start" | "end" | "cancel";
 type CourseItem = { id: string; title: string; description: string | null; teacher: { id: string; name: string | null; email: string }; isEnrolled?: boolean };
 type TeacherItem = { id: string; name: string | null; email: string };
 type ClassItem = { sessionType: string; subject: string | null; assignedStudentIds?: string[]; id: string; title: string; description: string | null; scheduledAt: string; durationMinutes: number; status: ClassStatus; classType: ClassType; youtubeVideoId: string | null; googleMeetUrl: string | null; teacher: { name: string | null; email: string }; course: { id: string; title: string; enrollments?: { studentId: string; student: { name: string | null } }[] } };
-type RecordingItem = { subject: string | null; chapter: string | null; id: string; title: string; description: string | null; videoUrl: string; youtubeVideoId: string | null; thumbnailUrl: string | null; createdAt: string; class: { id: string; title: string; scheduledAt: string; course: { id: string; title: string } }; createdBy: { name: string | null; email: string } };
+type RecordingItem = { completed?: boolean; subject: string | null; chapter: string | null; id: string; title: string; description: string | null; videoUrl: string; youtubeVideoId: string | null; thumbnailUrl: string | null; createdAt: string; class: { id: string; title: string; scheduledAt: string; course: { id: string; title: string } }; createdBy: { name: string | null; email: string } };
 
 const classTypeLabels: Record<ClassType, { title: string; platform: string; description: string }> = {
   YOUTUBE_LIVE: {
@@ -130,11 +130,11 @@ export default function EducationClient({ role, userId, initialAction }: { role:
   }, [loadData]);
 
   useEffect(() => {
-    if (!canManageClasses || !selectedCourseId) return;
+    if (!canManageClasses || !selectedCourseId || managerPanel !== "class" || sessionType === "COURSE") return;
     const controller = new AbortController();
     fetch(`/api/education/eligible-students?courseId=${encodeURIComponent(selectedCourseId)}`, { signal: controller.signal }).then(async r => { if (!r.ok) throw new Error("Unable to load course students"); return r.json(); }).then(d => setEligible(d.students || [])).catch(e => { if (e.name !== "AbortError") setError(e.message); });
     return () => controller.abort();
-  }, [canManageClasses, selectedCourseId]);
+  }, [canManageClasses, selectedCourseId, managerPanel, sessionType]);
   const filteredClasses = classes.filter(c => (!filters.teacher || c.teacher.email === filters.teacher) && (!filters.course || c.course.id === filters.course) && (!filters.subject || c.subject === filters.subject) && (!filters.provider || c.classType === filters.provider) && (!filters.session || c.sessionType === filters.session) && (!filters.status || c.status === filters.status) && (!filters.student || (c.sessionType === "COURSE" ? c.course.enrollments?.some(e => e.studentId === filters.student) : c.assignedStudentIds?.includes(filters.student))));
   const teacherClasses = useMemo(() => classes, [classes]);
   const priorityClass = useMemo(() => {
@@ -555,7 +555,7 @@ export default function EducationClient({ role, userId, initialAction }: { role:
                   <h3 style={{ marginTop: 14, fontSize: 24, lineHeight: 1.04, color: "#173127", fontFamily: "var(--font-playfair), Georgia, serif" }}>{rec.title}</h3>
                   <p style={{ marginTop: 8, color: "#586a62", lineHeight: 1.7 }}>{rec.description || "No description"}</p>
                   <p style={{ marginTop: 10, color: "#7a8a83", fontSize: 14 }}>Course: {rec.class.course.title} · {rec.subject || "General"} · {rec.chapter || rec.class.title}</p>
-                  <Link href={`/education/recordings/${rec.id}`} onClick={() => track("recording_viewed", { resourceId: rec.id, metadata: { resourceType: "recording" } })} style={{ ...primaryButton, marginTop: 14, display: "inline-flex" }}>Open Recording</Link>
+                  <Link href={`/education/recordings/${rec.id}`} onClick={() => track("recording_viewed", { resourceId: rec.id, metadata: { resourceType: "recording" } })} style={{ ...primaryButton, marginTop: 14, display: "inline-flex" }}>{role === "STUDENT" ? rec.completed ? "Review tutorial · Completed" : "Continue Learning" : "Open Recording"}</Link>
                 </article>
               ))}
             </div>
