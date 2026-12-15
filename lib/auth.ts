@@ -46,17 +46,23 @@ export const authOptions: NextAuthOptions = {
         }
       }
       if (typeof token.id !== "string") throw new Error("Invalid session");
-      const current = await getPrisma().user.findUnique({ where: { id: token.id }, select: { role: true, isActive: true, studentStatus: true, sessionVersion: true, teacherProfile: { select: { status: true } } } });
+      const current = await getPrisma().user.findUnique({ where: { id: token.id }, select: { name: true, email: true, role: true, isActive: true, studentStatus: true, sessionVersion: true, teacherProfile: { select: { status: true } } } });
       if (!current || (!current.isActive && !(current.role === "STUDENT" && current.studentStatus !== "ACTIVE")) || (current.role === "TEACHER" && current.teacherProfile?.status === "INACTIVE")) throw new Error("Account unavailable");
       if (typeof token.sessionVersion !== "number" || token.sessionVersion !== current.sessionVersion) throw new Error("Session expired");
       token.role = current.role;
       token.studentStatus = current.studentStatus;
+      token.name = current.name;
+      token.email = current.email;
+      token.isActive = current.isActive;
+      token.teacherStatus = current.teacherProfile?.status ?? null;
       return token;
     },
     async session({ session, token }) {
       if (session.user) {
         session.user.id = token.id as string;
         session.user.studentStatus = token.studentStatus;
+        session.user.isActive = token.isActive === true;
+        session.user.teacherProfile = token.teacherStatus ? { status: token.teacherStatus as "ACTIVE" | "INACTIVE" | "PENDING" } : null;
         if (isAppRole(token.role)) {
           session.user.role = token.role;
         }

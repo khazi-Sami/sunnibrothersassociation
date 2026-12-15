@@ -103,9 +103,16 @@ export default function EducationClient({ role, userId, initialAction }: { role:
   }, [userId]);
 
   useEffect(() => {
-    const timer = window.setTimeout(() => { void loadData(); }, 0);
+    const timer = window.setTimeout(() => { void loadData(false, ["courses", "classes"]); }, 0);
     return () => window.clearTimeout(timer);
   }, [loadData]);
+
+  useEffect(() => {
+    if (tab === "Recorded Tutorials") {
+      const timer = window.setTimeout(() => { void loadData(false, ["recordings"]); }, 0);
+      return () => window.clearTimeout(timer);
+    }
+  }, [tab, loadData]);
 
   useEffect(() => {
     if (role === "ADMIN") fetch("/api/admin/teachers").then(response => response.json()).then(data => setTeachers(data.teachers ?? [])).catch(() => undefined);
@@ -533,12 +540,12 @@ export default function EducationClient({ role, userId, initialAction }: { role:
           {filteredClasses.length > 12 && <div className="academy-nav"><button disabled={!classPage} onClick={() => setClassPage(p=>p-1)}>Previous</button><button disabled={(classPage+1)*12 >= filteredClasses.length} onClick={() => setClassPage(p=>p+1)}>Next</button></div>}
         </section>}
 
-        {(tab === "Overview" || tab === "Recorded Tutorials") && <section style={panelStyle} className="education-section">
+        {tab === "Recorded Tutorials" && <section style={panelStyle} className="education-section">
           <div style={smallLabelStyle}>Recorded Sessions</div>
           <h2 style={sectionTitleStyle}>Lesson library.</h2>
           <div className="academy-filters">
             <input aria-label="Search tutorials" placeholder="Search tutorials" value={search} onChange={e => { setSearch(e.target.value); setRecordingPage(0); }} />
-            {([["Course",libraryCourse,setLibraryCourse,recordings.map(r=>[r.class.course.id,r.class.course.title])],["Subject",librarySubject,setLibrarySubject,recordings.filter(r=>r.subject).map(r=>[r.subject!,r.subject!])],["Chapter",libraryChapter,setLibraryChapter,recordings.filter(r=>r.chapter).map(r=>[r.chapter!,r.chapter!])]] as [string,string,(v:string)=>void,string[][]][]).map(([label,value,set,options]) => <select key={label} aria-label={label} value={value} onChange={e=>{set(e.target.value);setRecordingPage(0);}}><option value="">All {label.toLowerCase()}s</option>{[...new Map(options.map(o=>[o[0],o[1]])).entries()].map(([id,name])=><option key={id} value={id}>{name}</option>)}</select>)}
+            {([["Course",libraryCourse,setLibraryCourse,recordings.map(r=>[r.class.course.id,r.class.course.title])],["Subject",librarySubject,setLibrarySubject,recordings.filter(r=>r.subject).map(r=>[r.subject!,r.subject!])],["Chapter",libraryChapter,setLibraryChapter,recordings.filter(r=>r.chapter).map(r=>[r.chapter!,r.chapter!])]] as [string,string,(v:string)=>void,string[][]][]).map(([label,value,set,options]) => <select key={label} aria-label={"Filter tutorials by " + label.toLowerCase()} value={value} onChange={e=>{set(e.target.value);setRecordingPage(0);}}><option value="">All {label.toLowerCase()}s</option>{[...new Map(options.map(o=>[o[0],o[1]])).entries()].map(([id,name])=><option key={id} value={id}>{name}</option>)}</select>)}
           </div>
           {loading ? <p style={mutedStyle}>Loading recordings...</p> : recordings.length === 0 ? <p style={mutedStyle}>No recordings uploaded yet.</p> : (
             <div style={{ display: "grid", gap: 18, gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", marginTop: 20 }}>

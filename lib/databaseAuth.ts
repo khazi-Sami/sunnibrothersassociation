@@ -1,14 +1,12 @@
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
-import { getPrisma } from "@/lib/prisma";
 
 export async function getCurrentDatabaseUser() {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) return null;
-  const user = await getPrisma().user.findUnique({
-    where: { id: session.user.id },
-    select: { id: true, name: true, email: true, role: true, isActive: true, studentStatus: true, teacherProfile: { select: { status: true } } },
-  });
+  // The JWT callback revalidates account state and session version against
+  // the database on every session read.
+  const user = session.user;
   return user?.isActive && (user.role !== "STUDENT" || user.studentStatus === "ACTIVE") ? user : null;
 }
 
