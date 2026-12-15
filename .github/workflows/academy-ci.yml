@@ -1,8 +1,6 @@
 name: Academy CI
 on:
   pull_request:
-  push:
-    branches: [feat/student-registration-approval]
 permissions:
   contents: read
 jobs:
@@ -50,7 +48,7 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - name: Start isolated application
         run: |
-          npx next dev -p 3001 > /tmp/academy-ci.log 2>&1 &
+          npx next start -p 3001 > /tmp/academy-ci.log 2>&1 &
           for n in $(seq 1 60); do curl -fsS http://localhost:3001/login >/dev/null && exit 0; sleep 1; done
           cat /tmp/academy-ci.log
           exit 1
