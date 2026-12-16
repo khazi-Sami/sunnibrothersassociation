@@ -213,6 +213,32 @@ button:disabled, [aria-disabled="true"] { cursor: not-allowed; }
 .sba-stat--gold { background: #f3ead2; }
 .sba-stat--gold > strong { color: var(--gold-ink); }
 .sba-stat--gold > span, .sba-stat--gold > small { color: #5d4b29; }
+.sba-student-link { color: var(--ink); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.sba-student-link:hover { color: var(--brand); }
+.sba-student-details { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 22px; margin: 16px 0; }
+.sba-student-details > div { min-width: 0; }
+.sba-student-details dt { color: var(--text-muted); font-size: 12px; font-weight: 650; }
+.sba-student-details dd { margin: 4px 0 0; overflow-wrap: anywhere; }
+.sba-student-details .is-wide { grid-column: 1 / -1; }
+.sba-student-private { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+.sba-student-private summary { min-height: 44px; color: var(--brand-strong); font-weight: 650; cursor: pointer; }
+.sba-student-history-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.sba-student-history-heading h2, .sba-student-history-heading h3 { margin: 0; }
+.sba-student-history-heading p, .sba-student-summary-line { color: var(--text-muted); }
+.sba-student-history-list, .sba-student-course-list { display: grid; gap: 10px; margin-top: 14px; }
+.sba-student-history-card, .sba-student-course-list > article { padding: 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+.sba-student-attendance-list { display: grid; gap: 7px; margin-top: 10px; }
+.sba-student-attendance-list > div { display: grid; grid-template-columns: minmax(130px, .8fr) auto minmax(0, 1fr); align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.sba-student-attendance-list small { grid-column: 1 / -1; color: var(--text-muted); }
+.sba-student-tutorials { margin-top: 16px; }
+.sba-student-tutorials > p { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.sba-student-tutorials > p > span { flex: 1; }
+.sba-student-tutorials small { color: var(--text-muted); }
+.sba-audit-list { display: grid; gap: 12px; padding-left: 20px; }
+.sba-audit-list li { padding-left: 3px; }
+.sba-audit-list li > * { display: block; margin-top: 4px; overflow-wrap: anywhere; }
+.sba-audit-list span, .sba-audit-list small { color: var(--text-muted); font-size: 12px; }
+.sba-student-history-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 .sba-admin-shell { background: var(--background); }
 .sba-admin-sidebar { border-color: var(--line); background: #fbfaf5; backdrop-filter: none; }
 .sba-admin-brand { min-height: 54px; }
@@ -491,4 +517,14 @@ button:disabled, [aria-disabled="true"] { cursor: not-allowed; }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; }
+}
+@media (max-width: 640px) {
+  .sba-student-history-grid { grid-template-columns: 1fr; }
+  .sba-student-details { grid-template-columns: 1fr; gap: 10px; }
+  .sba-student-details .is-wide { grid-column: auto; }
+  .sba-student-history-heading { align-items: flex-start; flex-direction: column; }
+  .sba-student-attendance-list > div { grid-template-columns: minmax(0, 1fr) auto; }
+  .sba-student-attendance-list > div > span:last-of-type { grid-column: 1 / -1; }
+  .sba-student-tutorials > p { align-items: flex-start; flex-wrap: wrap; }
+  .sba-student-tutorials > p > span { flex-basis: 100%; }
 }

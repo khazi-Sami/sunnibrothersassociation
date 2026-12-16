@@ -22,7 +22,7 @@ export async function GET(req: Request) {
   const where: Prisma.UserWhereInput = { role: "STUDENT", ...(status ? { studentStatus: status } : {}), ...(query ? { OR: [{ name: { contains: query, mode: "insensitive" } }, { email: { contains: query, mode: "insensitive" } }, { studentNumber: { contains: query, mode: "insensitive" } }] } : {}) };
   const prisma = getPrisma();
   const [students, total, grouped] = await Promise.all([
-    prisma.user.findMany({ where, orderBy, skip: offset, take: limit, select: { id: true, name: true, email: true, isActive: true, studentStatus: true, studentNumber: true, approvedAt: true, approvedById: true, rejectionReason: true, createdAt: true, studentProfile: true, enrollments: { include: { course: { select: { id: true, title: true, classes: { select: { id: true, title: true, scheduledAt: true, status: true } } } } } } } }),
+    prisma.user.findMany({ where, orderBy, skip: offset, take: limit, select: { id: true, name: true, email: true, isActive: true, studentStatus: true, studentNumber: true, approvedAt: true, approvedById: true, rejectionReason: true, createdAt: true, studentProfile: { select: { fullName: true, phone: true, schoolOrCollege: true, gradeOrClass: true, city: true } }, enrollments: { include: { course: { select: { id: true, title: true } } } } } }),
     prisma.user.count({ where }),
     prisma.user.groupBy({ by: ["studentStatus"], where: { role: "STUDENT" }, _count: { _all: true } }),
   ]);

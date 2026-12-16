@@ -13,6 +13,17 @@ assert.match(students, /bcrypt\.hash/);
 assert.match(students, /role:"STUDENT"/);
 assert.match(students, /classAttendances:true/);
 assert.match(students, /assistanceRequests:true/);
+assert.doesNotMatch(students, /classes:\s*\{\s*select:\s*\{\s*id:\s*true,\s*title:\s*true,\s*scheduledAt/);
+assert.match(read("app/admin/students/page.tsx"), /sba-student-link/);
+const studentProfile = read("app/admin/students/[id]/page.tsx");
+assert.match(studentProfile, /await requireRole\("ADMIN"\)/);
+assert.match(studentProfile, /where: \{ id, role: "STUDENT" \}/);
+assert.match(studentProfile, /Guardian and private contact details/);
+assert.match(studentProfile, /centreStudentAttendance\.groupBy/);
+assert.match(studentProfile, /classAttendance\.groupBy/);
+assert.match(studentProfile, /payment\.reversal/);
+assert.match(studentProfile, /studentStatusHistory\.findMany/);
+assert.match(studentProfile, /enrollmentHistory\.findMany/);
 
 const teachers = read("app/api/admin/teachers/[id]/route.ts");
 assert.match(teachers, /role:"TEACHER"/);

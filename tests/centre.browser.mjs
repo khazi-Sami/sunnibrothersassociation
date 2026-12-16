@@ -35,6 +35,16 @@ try{
   await page.getByPlaceholder("Search students, staff, families, courses…").fill("Centre Demo Student 06");
   const studentResult=page.getByRole("link",{name:/Centre Demo Student 06/}).first();await studentResult.waitFor();await studentResult.click();
   await page.getByText("Centre Demo Student 06",{exact:true}).first().waitFor();
+  await page.locator("a.sba-student-link").first().click();
+  await page.getByRole("heading",{name:"Academic year and physical attendance history"}).waitFor();
+  await page.getByRole("heading",{name:"Fee statement and receipts"}).waitFor();
+  await page.getByText("Guardian and private contact details",{exact:true}).waitFor();
+  const studentProfilePath=await page.locator("a.sba-student-link").getAttribute("href");
+  for(const width of [390,768,1440]){
+    await page.setViewportSize({width,height:900});
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>document.documentElement.clientWidth),false,"Student profile overflow "+width);
+    if(local&&process.env.CENTRE_SCREENSHOTS==="1"&&width===1440){await mkdir("docs/screenshots",{recursive:true});await page.screenshot({path:"docs/screenshots/student-profile-after.png",fullPage:true})}
+  }
   await page.getByRole("button",{name:"Search administration records"}).click();
   await page.getByText("Recently accessed",{exact:true}).waitFor();
   await page.keyboard.press("Escape");
@@ -111,6 +121,7 @@ try{
   assert.equal((await teacher.request.get(base+"/api/centre?view=summary")).status(),403);
   const student=await login("STUDENT"),sp=await student.newPage();await sp.goto(base+"/centre/attendance");
   await sp.getByText("My physical attendance").waitFor();
+  await sp.goto(base+studentProfilePath);await sp.waitForURL(url=>url.pathname==="/dashboard");
   assert.equal((await student.request.get(base+"/api/centre?view=fees")).status(),403);
   const forbidden=await student.request.post(base+"/api/centre",{headers:{origin:new URL(base).origin},data:{action:"createGrade",name:"Forbidden",sortOrder:0}});
   assert.equal(forbidden.status(),403);
