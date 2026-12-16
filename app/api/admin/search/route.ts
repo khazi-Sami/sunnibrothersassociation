@@ -24,7 +24,7 @@ export async function GET(request: Request) {
 
   const encoded = encodeURIComponent(query);
   const results: SearchResult[] = [
-    ...students.map(item => ({ id: `student-${item.id}`, label: item.name || item.email, detail: [item.studentNumber, item.email, item.studentStatus.replaceAll("_", " ")].filter(Boolean).join(" · "), kind: "Student", href: `/admin/students?q=${encoded}` })),
+    ...students.map(item => ({ id: `student-${item.id}`, label: item.name || item.email, detail: [item.studentNumber, item.email, item.studentStatus.replaceAll("_", " ")].filter(Boolean).join(" · "), kind: "Student", href: `/admin/students/${item.id}` })),
     ...teachers.map(item => ({ id: `teacher-${item.id}`, label: item.name || item.email, detail: [item.email, item.teacherProfile?.status ?? "Profile incomplete"].filter(Boolean).join(" · "), kind: "Teacher", href: `/admin/teachers?q=${encoded}` })),
     ...courses.map(item => ({ id: `course-${item.id}`, label: item.title, detail: `Course · ${item.teacher.name || item.teacher.email}`, kind: "Course", href: `/courses/${item.id}` })),
     ...classes.map(item => ({ id: `class-${item.id}`, label: item.title, detail: `${item.course.title} · ${item.status.toLowerCase()} · ${new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "Asia/Kolkata" }).format(item.scheduledAt)}`, kind: "Class", href: `/classes/${item.id}` })),

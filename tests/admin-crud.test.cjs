@@ -64,6 +64,7 @@ const adminSearch = read("app/api/admin/search/route.ts");
 assert.match(adminSearch, /actor\.role !== "ADMIN"/);
 assert.match(adminSearch, /take: 4/);
 assert.match(adminSearch, /Cache-Control.*private, no-store/);
+assert.match(adminSearch, /href: `\/admin\/students\/\$\{item\.id\}`/);
 assert.doesNotMatch(adminSearch, /primaryGuardianPhone/);
 
 assert.match(students, /skip: offset, take: limit/);

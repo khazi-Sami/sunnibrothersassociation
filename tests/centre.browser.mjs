@@ -35,11 +35,10 @@ try{
   await page.getByPlaceholder("Search students, staff, families, courses…").fill("Centre Demo Student 06");
   const studentResult=page.getByRole("link",{name:/Centre Demo Student 06/}).first();await studentResult.waitFor();await studentResult.click();
   await page.getByText("Centre Demo Student 06",{exact:true}).first().waitFor();
-  await page.locator("a.sba-student-link").first().click();
   await page.getByRole("heading",{name:"Academic year and physical attendance history"}).waitFor();
   await page.getByRole("heading",{name:"Fee statement and receipts"}).waitFor();
   await page.getByText("Guardian and private contact details",{exact:true}).waitFor();
-  const studentProfilePath=await page.locator("a.sba-student-link").getAttribute("href");
+  const studentProfilePath=new URL(page.url()).pathname;
   for(const width of [390,768,1440]){
     await page.setViewportSize({width,height:900});
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>document.documentElement.clientWidth),false,"Student profile overflow "+width);
@@ -48,6 +47,8 @@ try{
   await page.getByRole("button",{name:"Search administration records"}).click();
   await page.getByText("Recently accessed",{exact:true}).waitFor();
   await page.keyboard.press("Escape");
+  await page.goto(base+"/admin/students");await page.locator("a.sba-student-link").first().click();
+  await page.getByRole("heading",{name:"Academic year and physical attendance history"}).waitFor();
   const start=performance.now();await page.goto(base+"/admin/centre");await page.getByText("Grade-wise attendance").waitFor();
   const overviewMs=Math.round(performance.now()-start);
   assert.ok(await page.getByText("49",{exact:true}).first().isVisible());
