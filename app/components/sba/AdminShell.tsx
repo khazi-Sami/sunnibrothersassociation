@@ -111,7 +111,7 @@ export default function AdminShell({ children, unreadCount = 0, userId }: { chil
   }, [openSearch]);
 
   const centreTabTitle: Record<string, string> = { fees: "Fees & collection", finance: "Centre finance", reports: "EOD reports", attendance: "Student attendance", staff: "Staff attendance", setup: "Centre setup" };
-  const pageTitle = pathname === "/admin/centre" && searchParams.get("tab") ? centreTabTitle[searchParams.get("tab")!] || "Education centre" : titleByPath[pathname] || (pathname.startsWith("/admin/families/") ? "Family profile" : "Administration");
+  const pageTitle = pathname === "/admin/centre" && searchParams.get("tab") ? centreTabTitle[searchParams.get("tab")!] || "Education centre" : titleByPath[pathname] || (pathname.startsWith("/admin/students/") ? "Student profile" : pathname.startsWith("/admin/families/") ? "Family profile" : "Administration");
 
   return <div className={`sba-admin-shell ${collapsed ? "is-collapsed" : ""}`}>
     <div className={`sba-admin-scrim ${open ? "is-open" : ""}`} onClick={() => setOpen(false)} />

@@ -38,6 +38,7 @@ try{
   await page.getByRole("heading",{name:"Academic year and physical attendance history"}).waitFor();
   await page.getByRole("heading",{name:"Fee statement and receipts"}).waitFor();
   await page.getByText("Guardian and private contact details",{exact:true}).waitFor();
+  await page.getByRole("navigation",{name:"Breadcrumb"}).getByText("Student profile",{exact:true}).waitFor();
   const studentProfilePath=new URL(page.url()).pathname;
   for(const width of [390,768,1440]){
     await page.setViewportSize({width,height:900});
