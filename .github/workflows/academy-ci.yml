@@ -24,6 +24,7 @@ jobs:
       NEXTAUTH_SECRET: local-ci-only-not-for-production-12345
       DEMO_PASSWORD: fictional-ci-password-123
       TEST_BASE_URL: http://localhost:3001
+      CENTRE_SCREENSHOTS: "1"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -60,3 +61,9 @@ jobs:
       - run: node tests/meet.integration.mjs
       - run: node tests/meet.browser.mjs
       - run: node tests/centre.browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: admin-and-centre-screenshots-${{ github.sha }}
+          path: docs/screenshots/*.png
+          if-no-files-found: ignore

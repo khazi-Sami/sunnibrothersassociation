@@ -8,10 +8,12 @@ import { Reports } from "./Reports";
 import { Setup, MyAttendance } from "./Setup";
 
 const tabs=[["overview","Daily overview",BarChart3],["attendance","Student attendance",CalendarCheck],["staff","Staff attendance",Users],["fees","Fees",Wallet],["finance","Finance",Landmark],["reports","EOD reports",ClipboardList],["setup","Centre setup",Settings]] as const;
-function Workspace({role,initialDay}:{role:Role;initialDay:string}){
+function Workspace({role,initialDay,initialTab,initialYearId}:{role:Role;initialDay:string;initialTab?:string;initialYearId?:string}){
   const {notice}=useCentre();
-  const [tab,setTab]=useState(role==="ADMIN"?"overview":role==="TEACHER"?"attendance":"mine");
-  const [selectedDay,setDay]=useState(initialDay),[yearChoice,setYear]=useState(""),[gradeChoice,setGrade]=useState("");
+  const allowedTabs=tabs.map(([key])=>key);
+  const defaultTab=role==="ADMIN"?"overview":role==="TEACHER"?"attendance":"mine";
+  const [tab,setTab]=useState(allowedTabs.includes(initialTab as typeof allowedTabs[number])?initialTab!:defaultTab);
+  const [selectedDay,setDay]=useState(initialDay),[yearChoice,setYear]=useState(initialYearId||""),[gradeChoice,setGrade]=useState("");
   const boot=useView<Bootstrap>(role==="STUDENT"?null:"bootstrap");
   if(role==="STUDENT")return <main className="centre"><h1>Centre attendance</h1><MyAttendance/></main>;
   if(!boot.data)return <main className="centre"><ErrorText error={boot.error}/><Loading/></main>;
@@ -42,4 +44,4 @@ function Workspace({role,initialDay}:{role:Role;initialDay:string}){
     </section></div>
   </main>;
 }
-export default function CentreWorkspace(props:{role:Role;initialDay:string}){return <Provider><Workspace {...props}/></Provider>}
+export default function CentreWorkspace(props:{role:Role;initialDay:string;initialTab?:string;initialYearId?:string}){return <Provider><Workspace {...props}/></Provider>}

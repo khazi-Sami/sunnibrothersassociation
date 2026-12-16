@@ -28,6 +28,15 @@ export async function GET(req:Request) {
       return reply({rows});
     }
     if(actor.role!=="ADMIN" && !(actor.role==="TEACHER"&&actor.teacherProfile?.status==="ACTIVE"))return reply({error:"Forbidden"},403);
+    if(view==="adminOverview"){
+      if(actor.role!=="ADMIN")return reply({error:"Forbidden"},403);
+      const selectedDate=dateOnly(day);
+      const years=await db.centreAcademicYear.findMany({orderBy:{startsOn:"desc"},select:{id:true,name:true,startsOn:true,endsOn:true}});
+      const year=years.find(item=>item.id===yearId)||years.find(item=>selectedDate>=item.startsOn&&selectedDate<=item.endsOn)||years[0]||null;
+      const dateInYear=Boolean(year&&selectedDate>=year.startsOn&&selectedDate<=year.endsOn);
+      const summary=year&&dateInYear?await centreSummary(db,year.id,day):null;
+      return reply({years,yearId:year?.id||"",date:day,dateInYear,summary});
+    }
     if(view==="bootstrap"){
       const [years,grades]=await Promise.all([
         db.centreAcademicYear.findMany({orderBy:{startsOn:"desc"}}),

@@ -227,9 +227,69 @@ button:disabled, [aria-disabled="true"] { cursor: not-allowed; }
 .sba-admin-return { min-height: 44px; margin-top: 14px; padding: 14px 8px; color: var(--text-muted); font-size: 12px; }
 .sba-admin-menu { min-height: 48px; background: var(--surface); color: var(--brand-strong); font: inherit; font-weight: 700; }
 .sba-admin-scrim { background: rgba(12, 38, 29, 0.44); }
+.sba-admin-topbar { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 64px; padding: 8px 28px; border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--background) 92%, transparent); }
+.sba-admin-breadcrumbs { display: flex; align-items: center; gap: 9px; min-width: 0; color: var(--text-muted); font-size: 12px; }
+.sba-admin-breadcrumbs a { color: var(--brand-strong); text-decoration: none; }
+.sba-admin-breadcrumbs span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sba-admin-tools { display: flex; align-items: center; gap: 10px; }
+.sba-admin-topbar .sba-admin-menu { display: none; position: static; width: auto; min-height: 40px; padding: 0 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); font-size: 12px; }
+.sba-admin-search-trigger, .sba-admin-notification-link { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--brand-strong); text-decoration: none; font: inherit; font-size: 12px; cursor: pointer; }
+.sba-admin-search-trigger kbd, .sba-global-search-input kbd { padding: 2px 5px; border: 1px solid var(--line); border-radius: 5px; color: var(--text-muted); background: var(--background); font: inherit; font-size: 10px; }
+.sba-admin-notification-link { position: relative; width: 42px; padding: 0; }
+.sba-unread-count { position: absolute; top: -5px; right: -5px; min-width: 19px; height: 19px; padding: 0 4px; border: 2px solid var(--background); border-radius: 999px; background: var(--gold); color: #172d25; font-size: 9px; font-weight: 800; line-height: 15px; text-align: center; }
+.sba-admin-nav-group { margin: 9px 0 14px; }
+.sba-admin-nav-group h2 { margin: 0 10px 5px; color: var(--text-muted); font-size: 9px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
+.sba-admin-shell.is-collapsed .sba-admin-nav-group h2 { display: none; }
+.sba-search-backdrop { position: fixed; inset: 0; z-index: 110; display: grid; align-items: start; justify-items: center; overflow-y: auto; padding: 12vh 18px 24px; background: rgba(12, 31, 24, .42); }
+.sba-search-dialog { width: min(620px, 100%); overflow: hidden; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); box-shadow: 0 24px 80px rgba(12, 38, 29, .24); }
+.sba-global-search-input { display: flex; align-items: center; gap: 10px; min-height: 60px; padding: 0 16px; border-bottom: 1px solid var(--line); color: var(--brand-strong); }
+.sba-global-search-input input { flex: 1; min-width: 0; min-height: 50px; border: 0 !important; outline: 0 !important; background: transparent !important; box-shadow: none !important; }
+.sba-search-results { max-height: min(55vh, 520px); overflow: auto; padding: 8px; }
+.sba-search-results > p { margin: 0; padding: 20px 12px; color: var(--text-muted); font-size: 13px; }
+.sba-search-result { display: grid; grid-template-columns: 76px minmax(0,1fr); align-items: center; gap: 12px; padding: 11px 10px; border-radius: 10px; color: var(--ink); text-decoration: none; }
+.sba-search-result:hover, .sba-search-result:focus-visible { outline: none; background: #edf3ee; }
+.sba-search-result-kind { color: var(--gold-ink); font-size: 10px; font-weight: 800; text-transform: uppercase; }
+.sba-search-result strong, .sba-search-result small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sba-search-result small { margin-top: 3px; color: var(--text-muted); font-size: 11px; }
+.sba-search-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 15px; border-top: 1px solid var(--line); color: var(--text-muted); font-size: 10px; }
+.sba-search-footer button { display: grid; place-items: center; width: 32px; height: 32px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--brand-strong); cursor: pointer; }
+.sba-admin-nav-group > h2 { display: block; }
+.sba-admin-shell.is-collapsed .sba-admin-nav-group > h2 { display: none; }
+.sba-operations-snapshot { position: relative; margin: 22px 0; padding: 20px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface-strong); box-shadow: var(--shadow-soft); }
+.sba-operations-heading { display: flex; align-items: end; justify-content: space-between; gap: 20px; margin-bottom: 15px; }
+.sba-operations-heading h2 { margin-top: 5px; font-size: clamp(1.2rem, 2vw, 1.65rem); }
+.sba-operations-heading p { margin-top: 4px; color: var(--text-muted); font-size: 12px; }
+.sba-operations-filters { display: flex; flex-wrap: wrap; gap: 9px; }
+.sba-operations-filters label { display: grid; gap: 4px; color: var(--text-muted); font-size: 10px; font-weight: 750; }
+.sba-operations-filters select, .sba-operations-filters input { min-width: 154px; min-height: 40px; padding: 0 10px; font-size: 12px; }
+.sba-operations-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.sba-operations-stats .sba-stat { min-height: 104px; padding: 14px; border-radius: 13px; box-shadow: none; }
+.sba-operations-stats .sba-stat > strong { margin-top: 13px; font-size: 1.6rem; }
+.sba-operations-stats .sba-stat > small { margin-top: 5px; font-size: 10px; }
+.sba-operations-lower { display: grid; grid-template-columns: 1.1fr .9fr; gap: 12px; margin-top: 12px; }
+.sba-operations-lower .sba-panel { padding: 16px; box-shadow: none; }
+.sba-operations-panel-title { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.sba-operations-panel-title h3 { margin-top: 4px; font-size: 16px; }
+.sba-inline-link { display: inline-flex; align-items: center; gap: 5px; color: var(--brand-strong); font-size: 11px; font-weight: 750; text-decoration: none; white-space: nowrap; }
+.sba-operations-grade { display: grid; gap: 5px; margin-top: 14px; }
+.sba-operations-grade > div { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; }
+.sba-operations-grade > div span, .sba-operations-grade small, .sba-operations-muted { color: var(--text-muted); font-size: 11px; }
+.sba-operations-grade progress { width: 100%; height: 8px; accent-color: var(--brand); }
+.sba-operations-big-number { margin-top: 20px; color: var(--brand-strong); font-size: 2rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.sba-operations-big-number small { color: var(--text-muted); font-size: 12px; font-weight: 500; }
+.sba-operations-muted { margin-top: 4px; }
+.sba-operations-actions { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 7px; margin-top: 17px; }
+.sba-operations-actions a { display: flex; align-items: center; gap: 7px; min-height: 42px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; color: var(--brand-strong); font-size: 11px; font-weight: 700; text-decoration: none; }
+.sba-operations-actions a:hover { background: var(--brand-soft); }
+.sba-operations-loading, .sba-operations-message { padding: 18px; border: 1px dashed var(--line-strong); border-radius: 12px; color: var(--text-muted); font-size: 12px; }
+.sba-operations-refresh { position: absolute; top: 20px; right: 20px; color: var(--text-muted); font-size: 10px; }
+.sba-operations-empty { margin-top: 16px; color: var(--text-muted); font-size: 12px; }
 .sba-toolbar { border-color: var(--line); border-radius: 14px; background: var(--surface); box-shadow: none; }
 .sba-search { min-height: 44px; border-color: var(--line-strong); border-radius: 10px; color: var(--text-muted); }
 .sba-search:focus-within { outline-color: rgba(23, 107, 79, 0.18); border-color: var(--brand); }
+.sba-student-pagination { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 4px; color: var(--text-muted); font-size: 12px; }
+.sba-student-pagination > div { display: flex; gap: 8px; }
+.sba-student-pagination button:disabled { opacity: .5; cursor: not-allowed; }
 .sba-table-wrap { border-color: var(--line); border-radius: 16px; background: var(--surface); box-shadow: none; }
 .sba-table th { color: var(--text-muted); background: #f0f2eb; }
 .sba-table td { color: var(--text-muted); }
@@ -353,6 +413,17 @@ button:disabled, [aria-disabled="true"] { cursor: not-allowed; }
   .madinah-photo__frame { inset: 2% 2% 2% 4%; }
   .home-ribbon { grid-template-columns: 1fr; }
   .sba-admin-content { margin-left: 0; }
+  .sba-admin-topbar { min-height: 58px; gap: 8px; padding: 7px 12px; }
+  .sba-admin-topbar .sba-admin-menu { display: inline-flex; align-items: center; gap: 6px; }
+  .sba-admin-breadcrumbs { flex: 1; gap: 6px; font-size: 11px; }
+  .sba-admin-tools { gap: 6px; }
+  .sba-admin-search-trigger { width: 40px; min-width: 40px; padding: 0; }
+  .sba-admin-search-trigger span, .sba-admin-search-trigger kbd { display: none; }
+  .sba-admin-notification-link { width: 40px; min-width: 40px; min-height: 40px; }
+  .sba-operations-heading { align-items: stretch; flex-direction: column; }
+  .sba-operations-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sba-operations-filters select, .sba-operations-filters input { min-width: 0; width: 100%; }
+  .sba-operations-lower { grid-template-columns: 1fr; }
   [dir="rtl"] .sba-admin-sidebar { inset: 0 0 0 auto; transform: translateX(105%); }
   [dir="rtl"] .sba-admin-sidebar.is-open { transform: none; }
   [dir="rtl"] .sba-admin-content { margin: 0; }
@@ -387,6 +458,10 @@ button:disabled, [aria-disabled="true"] { cursor: not-allowed; }
   .sba-page-actions { width: 100%; }
   .sba-page-actions > * { flex: 1 1 auto; }
   .sba-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sba-operations-snapshot { margin-inline: -2px; padding: 14px; }
+  .sba-operations-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sba-operations-stats .sba-stat { min-height: 92px; }
+  .sba-operations-actions { grid-template-columns: 1fr; }
   .sba-stat { min-height: 106px; padding: 14px; }
   .sba-stat > strong { margin-top: 12px; font-size: 1.7rem; }
   .education-page { padding: 12px 10px 52px !important; }

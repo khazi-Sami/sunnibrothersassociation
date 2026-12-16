@@ -22,6 +22,22 @@ async function login(role){
 }
 try{
   const admin=await login("ADMIN"),page=await admin.newPage();
+  await page.goto(base+"/admin");
+  await page.getByRole("heading",{name:"Community command centre"}).waitFor();
+  await page.getByRole("heading",{name:"Daily operations"}).waitFor();
+  await page.getByText("Fees outstanding",{exact:true}).waitFor();
+  for(const width of [390,768,1440]){
+    await page.setViewportSize({width,height:900});
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>document.documentElement.clientWidth),false,"Admin overview overflow "+width);
+    if(local&&process.env.CENTRE_SCREENSHOTS==="1"&&width===1440){await mkdir("docs/screenshots",{recursive:true});await page.screenshot({path:"docs/screenshots/admin-overview-after.png",fullPage:true})}
+  }
+  await page.getByRole("button",{name:"Search administration records"}).click();
+  await page.getByPlaceholder("Search students, staff, families, courses…").fill("Centre Demo Student 06");
+  const studentResult=page.getByRole("link",{name:/Centre Demo Student 06/}).first();await studentResult.waitFor();await studentResult.click();
+  await page.getByText("Centre Demo Student 06",{exact:true}).first().waitFor();
+  await page.getByRole("button",{name:"Search administration records"}).click();
+  await page.getByText("Recently accessed",{exact:true}).waitFor();
+  await page.keyboard.press("Escape");
   const start=performance.now();await page.goto(base+"/admin/centre");await page.getByText("Grade-wise attendance").waitFor();
   const overviewMs=Math.round(performance.now()-start);
   assert.ok(await page.getByText("49",{exact:true}).first().isVisible());

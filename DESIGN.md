@@ -64,6 +64,16 @@ Use the spacing tokens `--space-1` through `--space-7` for new CSS.
 
 ## Components
 
+### Administration workspace
+
+- Keep navigation grouped by real, working destinations. Do not add links for planned modules until the destination exists.
+- Put the current page in a breadcrumb and keep global admin search available from a keyboard shortcut and a visible button.
+- Search only server-authorized records. Return a small bounded result set and send each result to an existing filtered list or detail page.
+- Use server-side pagination for long people lists. Keep filters and sort order explicit, and retain the current rows while a background refresh is in progress.
+- Put date and academic-year controls next to centre metrics. Make date boundaries explicit in the centre's Asia/Kolkata timezone.
+- Put common attendance, fee collection, admissions, class and report actions within one click of the overview.
+- Pair notification counts with a named notification destination. Counts must come from the user's authorized scope.
+
 ### Navigation
 
 - Keep the public header focused on the main destinations and one primary action.
@@ -124,6 +134,7 @@ Use the spacing tokens `--space-1` through `--space-7` for new CSS.
 - Check Quran Arabic shaping and a local RTL layout sample.
 - Re-run the affected authorization, education, attendance, fee, finance and reporting tests. Keep YouTube playback, Google Meet, student approval and classroom questions working.
 - Use screenshots as evidence for the tested commit. Preview verification must stay isolated from production data and deployment.
+- For administration, check search access controls, pagination boundaries, filter state, academic-year/date selection and unread notification updates.
 
 ## Reviewed design references
 

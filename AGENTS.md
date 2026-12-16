@@ -43,3 +43,7 @@ no API key, $0).
 ## Design system
 
 Read [`DESIGN.md`](./DESIGN.md) before changing public pages, authenticated workspaces, education, finance, attendance or reporting interfaces. Keep shared styles on the documented tokens and component standards. Preserve existing routes, APIs, data permissions, cache behavior and region settings when making visual changes. Verify keyboard, reduced-motion, Arabic/RTL and mobile behavior alongside the target desktop layout.
+
+## Administration workspace
+
+Use the existing admin routes and centre workspace before adding a parallel management module. Admin navigation should point only to implemented destinations, and search APIs must enforce the administrator role on the server and return bounded, privacy-conscious results. Use server-side pagination for growing lists, preserve current content during background refreshes, and keep date and academic-year controls explicit. See the Administration workspace section in [`DESIGN.md`](./DESIGN.md) and the route inventory in [`docs/admin-workspace.md`](./docs/admin-workspace.md).
