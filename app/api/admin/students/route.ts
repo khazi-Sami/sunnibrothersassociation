@@ -3,21 +3,36 @@ import bcrypt from "bcrypt";
 import { z } from "zod";
 import { getCurrentDatabaseUser } from "@/lib/databaseAuth";
 import { getPrisma } from "@/lib/prisma";
-import { StudentAccountStatus } from "@prisma/client";
+import { Prisma, StudentAccountStatus } from "@prisma/client";
 
 export async function GET(req: Request) {
   const user = await getCurrentDatabaseUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   if (user.role !== "ADMIN") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  const query = new URL(req.url).searchParams.get("q")?.trim() ?? "";
-  const rawStatus = new URL(req.url).searchParams.get("status");
+  const params = new URL(req.url).searchParams;
+  const query = params.get("q")?.trim().slice(0, 100) ?? "";
+  const rawStatus = params.get("status");
   const status = Object.values(StudentAccountStatus).find(value => value === rawStatus);
-  const students = await getPrisma().user.findMany({ where: { role: "STUDENT", ...(status ? { studentStatus: status } : {}), ...(query ? { OR: [{ name: { contains: query, mode: "insensitive" } }, { email: { contains: query, mode: "insensitive" } }, { studentNumber: { contains: query, mode: "insensitive" } }] } : {}) }, orderBy: { createdAt: "desc" }, take: 100, select: { id: true, name: true, email: true, isActive: true, studentStatus: true, studentNumber: true, approvedAt: true, approvedById: true, rejectionReason: true, createdAt: true, studentProfile: true, enrollments: { include: { course: { select: { id: true, title: true, classes: { select: { id: true, title: true, scheduledAt: true, status: true } } } } } } } });
-  const history = await getPrisma().studentStatusHistory.findMany({ where: { studentId: { in: students.map(s => s.id) } }, orderBy: { createdAt: "desc" }, take: 500 });
-  const enrollmentHistory = await getPrisma().enrollmentHistory.findMany({ where: { studentId: { in: students.map(s => s.id) } }, orderBy: { createdAt: "desc" }, take: 500 });
-  const grouped = await getPrisma().user.groupBy({ by: ["studentStatus"], where: { role: "STUDENT" }, _count: { _all: true } });
+  const requestedLimit = Number(params.get("limit"));
+  const limit = Number.isInteger(requestedLimit) && requestedLimit > 0 ? Math.min(requestedLimit, 100) : 100;
+  const requestedOffset = Number(params.get("offset"));
+  const offset = Number.isInteger(requestedOffset) && requestedOffset > 0 ? Math.min(requestedOffset, 100_000) : 0;
+  const sort = params.get("sort");
+  const orderBy: Prisma.UserOrderByWithRelationInput[] = sort === "name-asc" ? [{ name: "asc" }, { createdAt: "desc" }] : sort === "name-desc" ? [{ name: "desc" }, { createdAt: "desc" }] : sort === "oldest" ? [{ createdAt: "asc" }] : [{ createdAt: "desc" }];
+  const where: Prisma.UserWhereInput = { role: "STUDENT", ...(status ? { studentStatus: status } : {}), ...(query ? { OR: [{ name: { contains: query, mode: "insensitive" } }, { email: { contains: query, mode: "insensitive" } }, { studentNumber: { contains: query, mode: "insensitive" } }] } : {}) };
+  const prisma = getPrisma();
+  const [students, total, grouped] = await Promise.all([
+    prisma.user.findMany({ where, orderBy, skip: offset, take: limit, select: { id: true, name: true, email: true, isActive: true, studentStatus: true, studentNumber: true, approvedAt: true, approvedById: true, rejectionReason: true, createdAt: true, studentProfile: true, enrollments: { include: { course: { select: { id: true, title: true, classes: { select: { id: true, title: true, scheduledAt: true, status: true } } } } } } } }),
+    prisma.user.count({ where }),
+    prisma.user.groupBy({ by: ["studentStatus"], where: { role: "STUDENT" }, _count: { _all: true } }),
+  ]);
+  const studentIds = students.map(student => student.id);
+  const [history, enrollmentHistory] = await Promise.all([
+    prisma.studentStatusHistory.findMany({ where: { studentId: { in: studentIds } }, orderBy: { createdAt: "desc" }, take: 500 }),
+    prisma.enrollmentHistory.findMany({ where: { studentId: { in: studentIds } }, orderBy: { createdAt: "desc" }, take: 500 }),
+  ]);
   const counts = Object.fromEntries(grouped.map(g => [g.studentStatus, g._count._all]));
-  return NextResponse.json({ students: students.map(s => ({ ...s, statusHistory: history.filter(h => h.studentId === s.id), enrollmentHistory: enrollmentHistory.filter(h => h.studentId === s.id) })), counts });
+  return NextResponse.json({ students: students.map(s => ({ ...s, statusHistory: history.filter(h => h.studentId === s.id), enrollmentHistory: enrollmentHistory.filter(h => h.studentId === s.id) })), counts, pagination: { total, offset, limit, hasMore: offset + students.length < total } }, { headers: { "Cache-Control": "private, no-store" } });
 }
 
 const studentSchema = z.object({ id: z.string().optional(), name: z.string().trim().min(2).max(120), email: z.string().email().max(240), password: z.string().min(8).max(128).optional(), phone: z.string().trim().max(30).optional(), schoolOrCollege: z.string().trim().max(160).optional(), gradeOrClass: z.string().trim().max(80).optional(), city: z.string().trim().max(80).optional() });

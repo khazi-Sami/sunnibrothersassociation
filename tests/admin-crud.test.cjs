@@ -49,4 +49,16 @@ const salaries = read("app/api/admin/salaries/route.ts");
 assert.match(salaries, /PAID/);
 assert.match(salaries, /retained for financial audit/);
 
+const adminSearch = read("app/api/admin/search/route.ts");
+assert.match(adminSearch, /actor\.role !== "ADMIN"/);
+assert.match(adminSearch, /take: 4/);
+assert.match(adminSearch, /Cache-Control.*private, no-store/);
+assert.doesNotMatch(adminSearch, /primaryGuardianPhone/);
+
+assert.match(students, /skip: offset, take: limit/);
+assert.match(students, /hasMore: offset \+ students\.length < total/);
+assert.match(read("app/api/centre/route.ts"), /view==="adminOverview"/);
+assert.match(read("app/admin/AdminOperationsSnapshot.tsx"), /Verified funds/);
+assert.match(read("app/components/sba/AdminShell.tsx"), /sba-admin-breadcrumbs/);
+
 console.log("admin CRUD authorization and retention tests passed");
