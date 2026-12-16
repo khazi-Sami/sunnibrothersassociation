@@ -337,7 +337,7 @@ export default function EducationClient({ role, userId, initialAction }: { role:
         </header>
         <nav className="academy-nav" aria-label="Academy sections">
           {["Overview", "Live Classes", "Schedule", "Courses", ...(canManageClasses ? ["Students"] : []), "Recorded Tutorials"].map(item =>
-            <button key={item} aria-current={tab === item ? "page" : undefined} onClick={() => { setTab(item); setClassPage(0); setRecordingPage(0); }}>{item}</button>)}
+            <button key={item} type="button" aria-pressed={tab === item} onClick={() => { setTab(item); setClassPage(0); setRecordingPage(0); }}>{item}</button>)}
         </nav>
         {tab === "Overview" && <div className="academy-stats">
           <article><strong>{classes.filter(c => new Date(c.scheduledAt).toLocaleDateString("en-IN",{timeZone:"Asia/Kolkata"}) === new Date().toLocaleDateString("en-IN",{timeZone:"Asia/Kolkata"})).length}</strong><span>Today’s classes</span></article>
@@ -485,7 +485,7 @@ export default function EducationClient({ role, userId, initialAction }: { role:
           {loading ? <p style={mutedStyle}>Loading courses...</p> : courses.length === 0 ? <p style={mutedStyle}>No courses available yet.</p> : (
             <div style={{ display: "grid", gap: 14, marginTop: 18 }}>
               {courses.map((course) => (
-                <div key={course.id} style={contentCardStyle}>
+                <div key={course.id} className="education-content-card" style={contentCardStyle}>
                   <h3 style={{ fontSize: 24, lineHeight: 1.04, color: "#173127", fontFamily: "var(--font-playfair), Georgia, serif" }} onClick={() => track("course_viewed", { resourceId: course.id, metadata: { resourceType: "course" } })}>{course.title}</h3>
                   <p style={{ marginTop: 8, color: "#586a62", lineHeight: 1.7 }}>{course.description || "No description"}</p>
                   <p style={{ marginTop: 8, color: "#7a8a83", fontSize: 14 }}>Teacher: {course.teacher.name || course.teacher.email}</p>
@@ -509,7 +509,7 @@ export default function EducationClient({ role, userId, initialAction }: { role:
                 const mediaError = canManageClasses ? getClassMediaError(klass) : null;
 
                 return (
-                <div key={klass.id} style={contentCardStyle}>
+                <div key={klass.id} className="education-content-card" style={contentCardStyle}>
                   <div style={{ display: "flex", justifyContent: "space-between", gap: 18, flexWrap: "wrap", alignItems: "start" }}>
                     <div style={{ minWidth: 240, flex: "1 1 360px" }}>
                       <h3 style={{ fontSize: 28, lineHeight: 1.02, color: "#173127", fontFamily: "var(--font-playfair), Georgia, serif" }}>{klass.title}</h3>
@@ -571,7 +571,7 @@ export default function EducationClient({ role, userId, initialAction }: { role:
           {loading ? <p style={mutedStyle}>Loading recordings...</p> : recordings.length === 0 ? <p style={mutedStyle}>No recordings uploaded yet.</p> : (
             <div style={{ display: "grid", gap: 18, gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", marginTop: 20 }}>
               {library.slice(recordingPage*12,(recordingPage+1)*12).map((rec) => (
-                <article key={rec.id} style={contentCardStyle}>
+                <article key={rec.id} className="education-content-card" style={contentCardStyle}>
                   {(rec.youtubeVideoId || extractYouTubeVideoId(rec.videoUrl)) ? <img loading="lazy" alt="" src={"https://i.ytimg.com/vi/" + (rec.youtubeVideoId || extractYouTubeVideoId(rec.videoUrl)) + "/hqdefault.jpg"} style={{width:"100%",aspectRatio:"16/9",objectFit:"cover",borderRadius:12}} /> : <p>Recording</p>}
                   <h3 style={{ marginTop: 14, fontSize: 24, lineHeight: 1.04, color: "#173127", fontFamily: "var(--font-playfair), Georgia, serif" }}>{rec.title}</h3>
                   <p style={{ marginTop: 8, color: "#586a62", lineHeight: 1.7 }}>{rec.description || "No description"}</p>
@@ -659,12 +659,12 @@ function classTypeOptionStyle(active: boolean): React.CSSProperties {
   };
 }
 
-const pageStyle: React.CSSProperties = { minHeight: "100vh", padding: "24px 16px 84px", background: "linear-gradient(180deg, #f5f7f4 0%, #eef2ef 100%)" };
-const shellStyle: React.CSSProperties = { maxWidth: 1280, margin: "0 auto", display: "grid", gap: 28 };
+const pageStyle: React.CSSProperties = { minHeight: "100vh", padding: "24px 16px 84px", background: "var(--background)" };
+const shellStyle: React.CSSProperties = { maxWidth: 1320, margin: "0 auto", display: "grid", gap: 22 };
 const eyebrowStyle: React.CSSProperties = { display: "inline-flex", padding: "8px 14px", borderRadius: 999, background: "rgba(26,96,69,0.08)", color: "#1a6045", fontSize: 12, fontWeight: 800, letterSpacing: "0.14em", textTransform: "uppercase" };
 const smallLabelStyle: React.CSSProperties = { color: "#1a6045", fontSize: 12, fontWeight: 800, letterSpacing: "0.16em", textTransform: "uppercase" };
 const sectionTitleStyle: React.CSSProperties = { marginTop: 14, fontSize: "clamp(2rem, 4vw, 3.4rem)", lineHeight: 1.02, color: "#142a1f", fontFamily: "var(--font-playfair), Georgia, serif" };
-const panelStyle: React.CSSProperties = { borderRadius: 36, padding: "34px 30px", background: "rgba(255,255,255,0.84)", border: "1px solid rgba(20,42,31,0.08)", boxShadow: "0 22px 70px rgba(20,40,30,0.06)" };
+const panelStyle: React.CSSProperties = { borderRadius: "var(--radius-panel)", padding: "clamp(20px, 3vw, 32px)", background: "var(--surface-strong)", border: "1px solid var(--line)", boxShadow: "var(--shadow-soft)" };
 const formGridStyle: React.CSSProperties = { display: "grid", gap: 14, marginTop: 22 };
 const fieldStyle: React.CSSProperties = { display: "grid", gap: 6 };
 const fieldLabelStyle: React.CSSProperties = { fontSize: 13, color: "#475569", fontWeight: 700 };
@@ -673,9 +673,9 @@ const helpTextStyle: React.CSSProperties = { color: "#66776f", fontSize: 13, lin
 const softChipStyle: React.CSSProperties = { borderRadius: 999, padding: "7px 10px", background: "rgba(26,96,69,0.08)", color: "#1a6045", fontSize: 12, fontWeight: 800 };
 const warningChipStyle: React.CSSProperties = { borderRadius: 999, padding: "7px 10px", background: "#fffbeb", color: "#92400e", fontSize: 12, fontWeight: 800 };
 const actionRowStyle: React.CSSProperties = { display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" };
-const primaryButton: React.CSSProperties = { width: "fit-content", border: "none", cursor: "pointer", textDecoration: "none", background: "linear-gradient(180deg, #174d37, #123b2c)", color: "white", borderRadius: 999, padding: "14px 20px", fontWeight: 800, fontSize: 15 };
-const secondaryButton: React.CSSProperties = { width: "fit-content", border: "1px solid rgba(20,42,31,0.14)", cursor: "pointer", textDecoration: "none", background: "rgba(255,255,255,0.9)", color: "#174d37", borderRadius: 999, padding: "12px 16px", fontWeight: 800, fontSize: 14 };
+const primaryButton: React.CSSProperties = { width: "fit-content", minHeight: 44, border: "1px solid var(--brand-strong)", cursor: "pointer", textDecoration: "none", background: "var(--brand-strong)", color: "white", borderRadius: 12, padding: "11px 18px", fontWeight: 750, fontSize: 15 };
+const secondaryButton: React.CSSProperties = { width: "fit-content", minHeight: 44, border: "1px solid var(--line-strong)", cursor: "pointer", textDecoration: "none", background: "var(--surface-strong)", color: "var(--brand-strong)", borderRadius: 12, padding: "10px 15px", fontWeight: 750, fontSize: 14 };
 const dangerButton: React.CSSProperties = { width: "fit-content", border: "1px solid rgba(153,27,27,0.18)", cursor: "pointer", textDecoration: "none", background: "rgba(153,27,27,0.08)", color: "#991b1b", borderRadius: 999, padding: "12px 16px", fontWeight: 800, fontSize: 14 };
 const mutedStyle: React.CSSProperties = { marginTop: 18, color: "#66776f", lineHeight: 1.7 };
-const contentCardStyle: React.CSSProperties = { borderRadius: 26, padding: "22px 20px", background: "rgba(255,255,255,0.78)", border: "1px solid rgba(20,42,31,0.08)" };
+const contentCardStyle: React.CSSProperties = { borderRadius: 16, padding: "20px", background: "var(--surface)", border: "1px solid var(--line)" };
 const errorStyle: React.CSSProperties = { color: "#b42318", background: "rgba(244,67,54,0.08)", border: "1px solid rgba(244,67,54,0.16)", borderRadius: 16, padding: "12px 14px" };

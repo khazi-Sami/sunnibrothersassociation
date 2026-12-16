@@ -50,7 +50,9 @@ try {
     await student.page.getByRole('button', { name: 'Ask Question' }).click();
     await student.page.getByText('How can I ask a question?').waitFor();
     await teacher.page.goto(`${base}/education/live/${id}`);
-    await teacher.page.getByText('How can I ask a question?').waitFor();
+    const submittedQuestionCount = await prisma.classQuestion.count({ where: { classId: id, question: 'How can I ask a question?' } });
+    assert.equal(submittedQuestionCount, 1, 'A single student submission should create one question');
+    await teacher.page.getByRole('article').getByText('How can I ask a question?').waitFor();
     console.log('teacher creation/start and student question: PASS');
     for (const [page, label] of [[teacher.page, 'teacher live Chromium'], [student.page, 'student live Chromium mobile']]) {
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth), false);
@@ -64,7 +66,7 @@ try {
     await student.page.getByText('Chapter: Playback').waitFor();
     await student.page.getByRole('button', { name: 'Mark tutorial complete' }).click();
     await student.page.reload();
-    await student.page.getByText('Manually marked complete').waitFor();
+    await student.page.getByRole('main').getByText('Manually marked complete').first().waitFor();
     try { await playback(student.page, 'student recorded Chromium mobile'); } catch (error) { console.error(`recording playback FAILED: ${error.message}`); process.exitCode = 1; }
     const videoFrame = student.page.locator('[data-youtube-state] iframe').first();
     await videoFrame.focus();

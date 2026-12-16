@@ -39,3 +39,7 @@ re-read whole files.
 After big code changes, refresh the graph with `graft build` (deterministic,
 no API key, $0).
 <!-- graft:end -->
+
+## Design system
+
+Read [`DESIGN.md`](./DESIGN.md) before changing public pages, authenticated workspaces, education, finance, attendance or reporting interfaces. Keep shared styles on the documented tokens and component standards. Preserve existing routes, APIs, data permissions, cache behavior and region settings when making visual changes. Verify keyboard, reduced-motion, Arabic/RTL and mobile behavior alongside the target desktop layout.
