@@ -14,8 +14,8 @@ try{
  const teacher=await login('teacher1@example.test');
  for(const [index,type] of ['INDIVIDUAL','GROUP'].entries()){
   await teacher.page.goto(base+'/education?action=schedule');
-  await teacher.page.waitForLoadState('networkidle');
   const form=teacher.page.locator('form#create-live-class:visible').last();
+  await form.waitFor({state:'visible'});
   await form.getByLabel('Course',{exact:true}).selectOption('demo-course-0');
   await form.getByLabel('Title',{exact:true}).fill('Browser tuition '+type);
   await form.getByLabel('Subject',{exact:true}).fill('Algebra');
