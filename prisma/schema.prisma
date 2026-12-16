@@ -104,6 +104,8 @@ model User {
   centreEnrollments CentreEnrollment[]
   centreStaffAssignments CentreStaffAssignment[]
   centreStaffAttendance CentreStaffAttendance[]
+  googleMeetConnection GoogleMeetConnection?
+  classSeries ClassSeries[]
   createdAt          DateTime          @default(now())
   updatedAt          DateTime          @updatedAt
 }
@@ -325,6 +327,25 @@ enum ClassType {
   GOOGLE_MEET
 }
 
+enum GoogleMeetConnectionStatus {
+  CONNECTED
+  REAUTH_REQUIRED
+}
+
+enum GoogleMeetOperationStatus {
+  CREATING
+  SPACE_READY
+  COMPLETED
+  FAILED
+  UNKNOWN
+}
+
+enum RecurrenceFrequency {
+  NONE
+  DAILY
+  WEEKLY
+}
+
 model Course {
   id          String       @id @default(cuid())
   title       String
@@ -333,6 +354,7 @@ model Course {
   teacher     User         @relation("TeacherCourses", fields: [teacherId], references: [id], onDelete: Cascade)
   enrollments Enrollment[]
   classes     Class[]
+  classSeries ClassSeries[]
   createdAt   DateTime     @default(now())
   updatedAt   DateTime     @updatedAt
 
@@ -364,6 +386,11 @@ model Class {
   classType       ClassType         @default(YOUTUBE_LIVE)
   youtubeVideoId  String?
   googleMeetUrl   String?
+  googleSpaceName String?
+  googleConferenceEndedAt DateTime?
+  seriesId        String?
+  seriesIndex     Int?
+  series          ClassSeries?      @relation(fields: [seriesId], references: [id], onDelete: SetNull)
   scheduledAt     DateTime
   durationMinutes Int               @default(60)
   status          ClassStatus       @default(SCHEDULED)
@@ -379,6 +406,56 @@ model Class {
   @@index([courseId])
   @@index([scheduledAt])
   @@index([status, scheduledAt])
+  @@index([seriesId, scheduledAt])
+  @@unique([seriesId, seriesIndex])
+}
+
+model ClassSeries {
+  id          String @id @default(cuid())
+  requestKey  String? @unique
+  inputHash   String?
+  teacherId   String
+  teacher     User @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  courseId    String
+  course      Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  frequency   RecurrenceFrequency @default(NONE)
+  weekdays    Int[] @default([])
+  startsAt    DateTime
+  endsAt      DateTime?
+  timeZone    String @default("Asia/Kolkata")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  classes     Class[]
+
+  @@index([teacherId, startsAt])
+  @@index([courseId, startsAt])
+}
+
+model GoogleMeetConnection {
+  id                    String @id @default(cuid())
+  userId                String @unique
+  user                  User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  googleEmail           String
+  encryptedRefreshToken String
+  status                GoogleMeetConnectionStatus @default(CONNECTED)
+  connectedAt           DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+}
+
+model GoogleMeetOperation {
+  id              String @id @default(cuid())
+  classId         String @unique
+  requestKey      String
+  teacherId       String
+  inputHash       String
+  status          GoogleMeetOperationStatus @default(CREATING)
+  googleSpaceName String?
+  meetingUri      String?
+  errorCode       String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([teacherId, status, updatedAt])
 }
 
 model Recording {

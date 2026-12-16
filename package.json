@@ -8,7 +8,7 @@
     "postinstall": "prisma generate",
     "build": "next build",
     "start": "next start",
-    "test:education": "node tests/education-video-links.test.cjs && node tests/education-access.test.cjs",
+    "test:education": "node tests/education-video-links.test.cjs && node tests/education-access.test.cjs && node --import tsx --test tests/education-recurrence.test.mjs",
     "test:attendance": "node tests/attendance.test.cjs",
     "test:authorization": "node tests/authorization.test.cjs",
     "test:family-assistance": "node tests/family-assistance.test.cjs",
@@ -17,6 +17,7 @@
     "lint": "eslint",
     "prisma:seed": "node prisma/seed.js",
     "test:meet": "node tests/meet.integration.mjs",
+    "test:google-meet": "node --import tsx --test tests/google-meet-provider.test.mjs tests/google-meet-crypto.test.mjs",
     "test:meet-browser": "node tests/meet.browser.mjs",
     "test:centre": "tsx tests/centre.integration.ts",
     "test:centre-browser": "node tests/centre.browser.mjs"

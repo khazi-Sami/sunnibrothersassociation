@@ -38,6 +38,7 @@ jobs:
       - run: npm run build
       - run: |
           npm run test:education
+          npm run test:google-meet
           npm run test:authorization
           npm run test:attendance
           npm run test:family-assistance

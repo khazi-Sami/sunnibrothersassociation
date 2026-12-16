@@ -75,11 +75,13 @@ export default async function StudentLiveClassPage({ params }: PageProps) {
   const teacherName = klass.teacher.name || klass.teacher.email;
   const type = classTypeLabel[klass.classType];
   const canManageQuestions = isAdmin || isAssignedTeacher;
-  const mediaError = getStoredClassMediaError({
+  const awaitingAutomaticMeet = klass.status === "SCHEDULED" && klass.classType === "GOOGLE_MEET" && !klass.googleMeetUrl;
+  const storedMediaError = getStoredClassMediaError({
     classType: klass.classType,
     youtubeVideoId: klass.youtubeVideoId,
     googleMeetUrl: klass.googleMeetUrl,
   });
+  const mediaError = awaitingAutomaticMeet ? null : storedMediaError;
   const initialQuestions: ClassQuestionItem[] = klass.questions.map((question) => ({
     id: question.id,
     question: question.question,
@@ -113,6 +115,8 @@ export default async function StudentLiveClassPage({ params }: PageProps) {
             classType={klass.classType}
             status={klass.status}
             startDisabledReason={klass.status === "SCHEDULED" ? mediaError : null}
+            googleSpaceName={klass.googleSpaceName}
+            googleConferenceEndedAt={klass.googleConferenceEndedAt}
           />
         ) : null}
 
@@ -154,8 +158,8 @@ export default async function StudentLiveClassPage({ params }: PageProps) {
               <span style={mutedStyle}>This class is conducted through Google Meet.</span>
             </div>
             <h2 style={sectionHeadingStyle}>Interactive Live Class</h2>
-            <p style={mutedStyle}>Open the meeting in a new tab to join the class. Your teacher controls admission and meeting restrictions in Google Meet.</p>
-            {klass.googleMeetUrl ? (
+            <p style={mutedStyle}>SBA classroom status and Google conference status are separate. Google controls guest admission.</p>
+            {klass.googleConferenceEndedAt ? <p style={errorTextStyle}>The teacher ended the Google Meet conference.</p> : klass.googleMeetUrl ? (
               <form action={`/api/education/classes/${klass.id}/join`} method="POST" target="_blank" rel="noopener"><button type="submit" style={primaryButtonStyle}>Join Meeting</button></form>
             ) : (
               <p style={errorTextStyle}>This Google Meet class is missing a valid Meet URL.</p>

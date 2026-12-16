@@ -13,7 +13,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   await autoExpireClassIfNeeded(id);
   const prisma = getPrisma();
   const klass = await prisma.class.findUnique({ where: { id }, include: { course: { select: { enrollments: { where: { studentId: user.id }, select: { id: true } } } } } });
-  if (!klass || klass.status !== "LIVE" || klass.classType !== "GOOGLE_MEET") return NextResponse.json({ error: "Meeting is not live" }, { status: 409 });
+  if (!klass || klass.status !== "LIVE" || klass.classType !== "GOOGLE_MEET" || klass.googleConferenceEndedAt) return NextResponse.json({ error: "Meeting is not live" }, { status: 409 });
   const student = user.role === "STUDENT" && klass.course.enrollments.length > 0 && assignedToSession(klass, user.id);
   const manager = user.role === "ADMIN" || (canTeach(user) && klass.teacherId === user.id);
   if (!student && !manager) return NextResponse.json({ error: "Forbidden" }, { status: 403 });

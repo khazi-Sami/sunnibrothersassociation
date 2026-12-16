@@ -1,4 +1,4 @@
-import { saveSession, ScheduleError } from "@/lib/education/tuition";
+import { saveSession, updateRecurringSessions, ScheduleError } from "@/lib/education/tuition";
 import { NextResponse } from "next/server";
 import { getCurrentDatabaseUser, canTeach } from "@/lib/databaseAuth";
 import { getPrisma } from "@/lib/prisma";
@@ -55,6 +55,9 @@ export async function GET(_: Request, { params }: { params: Promise<{ id: string
       subject: klass.subject,
       youtubeVideoId: klass.youtubeVideoId,
       googleMeetUrl: mayRevealMeetUrl(isTeacher, false, klass.status) ? klass.googleMeetUrl : null,
+      googleSpaceName: isTeacher ? klass.googleSpaceName : null,
+      googleConferenceEndedAt: klass.googleConferenceEndedAt,
+      seriesId: klass.seriesId,
       status: klass.status,
       scheduledAt: klass.scheduledAt,
       durationMinutes: klass.durationMinutes,
@@ -88,7 +91,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
 
   const existing = await prisma.class.findUnique({
     where: { id },
-    select: { id: true, teacherId: true, status: true, sessionType: true, subject: true, assignedStudentIds: true },
+    select: { id: true, teacherId: true, status: true, sessionType: true, subject: true, assignedStudentIds: true, seriesId: true },
   });
 
   if (!existing) {
@@ -108,7 +111,10 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   const description = String(body.description ?? "").trim() || null;
   const scheduledAtRaw = String(body.scheduledAt ?? "").trim();
   const durationMinutes = Number(body.durationMinutes ?? 60);
-  const media = parseClassMediaInput(body.classType, body.youtubeUrl, body.googleMeetUrl);
+  const automaticMeet = existing.status === "SCHEDULED" && body.classType === "GOOGLE_MEET" && !String(body.googleMeetUrl ?? "").trim();
+  const media = automaticMeet
+    ? { ok: true as const, value: { classType: "GOOGLE_MEET" as const, youtubeVideoId: null, googleMeetUrl: null } }
+    : parseClassMediaInput(body.classType, body.youtubeUrl, body.googleMeetUrl);
 
   if (!title || title.length > 160 || (description?.length ?? 0) > 2000 || !courseId || !scheduledAtRaw || !Number.isInteger(durationMinutes) || durationMinutes < 15 || durationMinutes > 480) {
     return NextResponse.json({ error: "title, courseId, scheduledAt, and valid durationMinutes are required" }, { status: 400 });
@@ -144,7 +150,12 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   const subject = body.subject === undefined ? existing.subject || "" : typeof body.subject === "string" ? body.subject.trim() : "";
   if (subject.length > 120) return NextResponse.json({ error: "Subject is too long" }, { status: 400 });
   try {
-    const result = await saveSession({ courseId, title, description, classType: media.value.classType, youtubeVideoId: media.value.youtubeVideoId, googleMeetUrl: media.value.googleMeetUrl, scheduledAt, durationMinutes, teacherId: course.teacherId, subject: subject || null, sessionType: body.sessionType ?? existing.sessionType, assignedStudentIds: body.assignedStudentIds ?? existing.assignedStudentIds }, user, id);
+    const sessionData = { courseId, title, description, classType: media.value.classType, youtubeVideoId: media.value.youtubeVideoId, googleMeetUrl: media.value.googleMeetUrl, scheduledAt, durationMinutes, teacherId: course.teacherId, subject: subject || null, sessionType: body.sessionType ?? existing.sessionType, assignedStudentIds: body.assignedStudentIds ?? existing.assignedStudentIds };
+    if (existing.seriesId && existing.status === "SCHEDULED") {
+      const result = await updateRecurringSessions(id, sessionData, user, body.applyTo === "FUTURE" ? "FUTURE" : "OCCURRENCE");
+      return NextResponse.json({ class: result.session, updatedCount: result.updatedCount }, { status: 200 });
+    }
+    const result = await saveSession(sessionData, user, id);
     return NextResponse.json({ class: result }, { status: 200 });
   } catch (error) {
     if (error instanceof ScheduleError) return NextResponse.json({ error: error.message }, { status: 409 });

@@ -1,8 +1,9 @@
-import { saveSession, ScheduleError, ScheduleAccessError, studentSessionScope } from "@/lib/education/tuition";
+import { saveSession, saveRecurringSessions, validateSessionAccess, ScheduleError, ScheduleAccessError, studentSessionScope } from "@/lib/education/tuition";
 import { NextResponse } from "next/server";
 import { getCurrentDatabaseUser, canTeach } from "@/lib/databaseAuth";
 import { getPrisma } from "@/lib/prisma";
 import { parseClassMediaInput } from "@/lib/education/videoLinks";
+import { createGoogleMeetSpace, GoogleMeetError, hashMeetOperationInput, prepareGoogleMeetOperation } from "@/lib/googleMeet";
 
 export async function GET(req: Request) {
   const prisma = getPrisma();
@@ -112,8 +113,12 @@ export async function POST(req: Request) {
   const courseId = String(body.courseId ?? "").trim();
   const description = String(body.description ?? "").trim() || null;
   const scheduledAtRaw = startNow ? new Date().toISOString() : String(body.scheduledAt ?? "").trim();
-  const durationMinutes = Number(body.durationMinutes ?? 60);
-  const media = parseClassMediaInput(body.classType, body.youtubeUrl, body.googleMeetUrl);
+  const durationMinutes = Number(body.durationMinutes ?? 45);
+  const classType = body.classType;
+  const automaticMeet = classType === "GOOGLE_MEET" && !String(body.googleMeetUrl ?? "").trim();
+  const media = automaticMeet
+    ? { ok: true as const, value: { classType: "GOOGLE_MEET" as const, youtubeVideoId: null, googleMeetUrl: null } }
+    : parseClassMediaInput(classType, body.youtubeUrl, body.googleMeetUrl);
 
   if (!title || title.length > 160 || (description?.length ?? 0) > 2000 || !courseId || !scheduledAtRaw || !Number.isInteger(durationMinutes) || durationMinutes < 15 || durationMinutes > 480) {
     return NextResponse.json({ error: "title, courseId, scheduledAt, and valid durationMinutes are required" }, { status: 400 });
@@ -135,12 +140,67 @@ export async function POST(req: Request) {
 
   const subject = typeof body.subject === "string" ? body.subject.trim() : "";
   if (subject.length > 120) return NextResponse.json({ error: "Subject is too long" }, { status: 400 });
+  const sessionData = { courseId, title, description, classType: media.value.classType, youtubeVideoId: media.value.youtubeVideoId, googleMeetUrl: media.value.googleMeetUrl, scheduledAt, durationMinutes, teacherId: "", subject: subject || null, sessionType: body.sessionType || "COURSE", assignedStudentIds: body.assignedStudentIds || [] };
+  const recurrenceInput = body.recurrence;
+  if (recurrenceInput !== undefined && (startNow || !recurrenceInput || typeof recurrenceInput !== "object")) {
+    return NextResponse.json({ error: "Recurring classes must be scheduled for a later date" }, { status: 400 });
+  }
+
   try {
-    const result = await saveSession({ courseId, title, description, classType: media.value.classType, youtubeVideoId: media.value.youtubeVideoId, googleMeetUrl: media.value.googleMeetUrl, scheduledAt, durationMinutes, teacherId: "", subject: subject || null, sessionType: body.sessionType || "COURSE", assignedStudentIds: body.assignedStudentIds || [] }, user, undefined, startNow ? body.requestKey : undefined);
-    return NextResponse.json({ class: result }, { status: 201 });
+    if (recurrenceInput) {
+      const recurrenceBody = recurrenceInput as { frequency?: unknown; weekdays?: unknown; endsAt?: unknown };
+      const frequency = recurrenceBody.frequency;
+      const weekdays = recurrenceBody.weekdays;
+      const endsAtRaw = typeof recurrenceBody.endsAt === "string" ? recurrenceBody.endsAt : "";
+      if ((frequency !== "DAILY" && frequency !== "WEEKLY") || !Array.isArray(weekdays) || weekdays.some(day => !Number.isInteger(day) || day < 0 || day > 6) || !/\d{4}-\d{2}-\d{2}T.*(?:Z|[+-]\d{2}:\d{2})$/.test(endsAtRaw) || typeof body.scheduleKey !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(body.scheduleKey)) {
+        return NextResponse.json({ error: "Choose a valid recurrence, weekdays and end date" }, { status: 400 });
+      }
+      const endsAt = new Date(endsAtRaw);
+      if (Number.isNaN(endsAt.getTime())) return NextResponse.json({ error: "Invalid recurrence end date" }, { status: 400 });
+      const result = await saveRecurringSessions(sessionData, user, { frequency, weekdays: weekdays as number[], endsAt, requestKey: body.scheduleKey });
+      return NextResponse.json({ class: result.session, seriesId: result.seriesId, occurrenceCount: result.occurrenceCount }, { status: 201 });
+    }
+
+    if (startNow && automaticMeet) {
+      const requestKey = body.requestKey as string;
+      await validateSessionAccess(sessionData, user);
+      const inputHash = hashMeetOperationInput({ courseId, title, description, durationMinutes, subject, sessionType: sessionData.sessionType, assignedStudentIds: [...sessionData.assignedStudentIds].sort() });
+      const prepared = await prepareGoogleMeetOperation({ classId: requestKey, requestKey, teacherId: user.id, inputHash });
+      let operation = prepared.operation;
+      if (operation.status === "COMPLETED") {
+        const existing = await getPrisma().class.findUnique({ where: { id: requestKey } });
+        if (!existing) return NextResponse.json({ error: "The completed Meet class could not be found" }, { status: 409 });
+        return NextResponse.json({ class: existing }, { status: 200 });
+      }
+      if (operation.status === "UNKNOWN") return NextResponse.json({ error: "Google’s response was interrupted. Check the teacher’s Meet account, then retry or create a new class only after confirming no link was created." }, { status: 409 });
+      if (operation.status === "CREATING" && !prepared.ownsAttempt) return NextResponse.json({ error: "Google Meet is creating this class. Wait a moment and retry the same request." }, { status: 202, headers: { "Retry-After": "2" } });
+      if (operation.status === "FAILED" && !prepared.ownsAttempt) return NextResponse.json({ error: "Google Meet could not create this space. Reconnect Google or try again." }, { status: 502 });
+
+      if (operation.status === "CREATING" && prepared.ownsAttempt) {
+        try {
+          const space = await createGoogleMeetSpace(user.id);
+          operation = await getPrisma().googleMeetOperation.update({ where: { classId: requestKey }, data: { status: "SPACE_READY", meetingUri: space.meetingUri, googleSpaceName: space.name, errorCode: null } });
+        } catch (error) {
+          if (error instanceof GoogleMeetError) {
+            await getPrisma().googleMeetOperation.update({ where: { classId: requestKey }, data: { status: error.uncertain ? "UNKNOWN" : "FAILED", errorCode: error.code } });
+            return NextResponse.json({ error: error.message, code: error.code }, { status: error.httpStatus === 429 ? 429 : error.uncertain ? 503 : error.httpStatus === 401 ? 401 : error.httpStatus === 403 ? 403 : 502 });
+          }
+          await getPrisma().googleMeetOperation.update({ where: { classId: requestKey }, data: { status: "UNKNOWN", errorCode: "GOOGLE_CREATE_OUTCOME_UNKNOWN" } });
+          return NextResponse.json({ error: "Google’s response was interrupted. Retry this same class request to recover its saved meeting link." }, { status: 503 });
+        }
+      }
+      if (!operation.meetingUri || !operation.googleSpaceName) return NextResponse.json({ error: "The Google Meet link is not available yet. Retry this same class request." }, { status: 409 });
+      const result = await saveSession({ ...sessionData, googleMeetUrl: operation.meetingUri, googleSpaceName: operation.googleSpaceName }, user, undefined, requestKey);
+      const completed = await getPrisma().googleMeetOperation.update({ where: { classId: requestKey }, data: { status: "COMPLETED", errorCode: null } });
+      return NextResponse.json({ class: result, googleMeetUrl: completed.meetingUri, googleConferenceStarted: false }, { status: 201 });
+    }
+
+    const result = await saveSession(sessionData, user, undefined, startNow ? body.requestKey : undefined);
+    return NextResponse.json({ class: result, googleConferenceStarted: false }, { status: 201 });
   } catch (error) {
     if (error instanceof ScheduleAccessError) return NextResponse.json({ error: error.message }, { status: 403 });
     if (error instanceof ScheduleError) return NextResponse.json({ error: error.message }, { status: 409 });
+    if (error instanceof GoogleMeetError) return NextResponse.json({ error: error.message, code: error.code }, { status: 409 });
     throw error;
   }
 }
