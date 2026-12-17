@@ -45,6 +45,7 @@ jobs:
           npm run test:family-assistance
           npm run test:release-cleanup
           npm run test:admin-crud
+          npm run test:admin-import-workbook
           node --test tests/education-lifecycle.test.mjs
           node tests/preview-database-guard.test.cjs
           npx tsx tests/centre.integration.ts
@@ -61,6 +62,7 @@ jobs:
       - run: node tests/meet.integration.mjs
       - run: node tests/meet.browser.mjs
       - run: node tests/centre.browser.mjs
+      - run: node --import tsx tests/admin-imports.integration.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:

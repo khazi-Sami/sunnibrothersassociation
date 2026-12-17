@@ -590,6 +590,7 @@ model CentreGrade {
 
 model CentreEnrollment {
   isAdmission Boolean                   @default(true)
+  endReason   String?
   id          String                    @id @default(cuid())
   yearId      String
   gradeId     String
@@ -604,6 +605,27 @@ model CentreEnrollment {
 
   @@unique([studentId, yearId, startsOn])
   @@index([yearId, gradeId, startsOn, endsOn])
+}
+
+model AdminImportBatch {
+  id            String    @id @default(cuid())
+  kind          String
+  filename      String
+  sourceHash    String
+  status        String    @default("PREVIEWED")
+  totalRows     Int
+  validRows     Int
+  errorRows     Int
+  committedRows Int       @default(0)
+  rowErrors     Json      @default("[]")
+  plan          Json?
+  createdById   String
+  createdAt     DateTime  @default(now())
+  committedAt   DateTime?
+
+  @@unique([kind, sourceHash])
+  @@index([createdAt])
+  @@index([createdById, createdAt])
 }
 
 model CentreStaffAssignment {

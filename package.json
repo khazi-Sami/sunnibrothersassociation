@@ -20,7 +20,8 @@
     "test:google-meet": "node --import tsx --test tests/google-meet-provider.test.mjs tests/google-meet-crypto.test.mjs",
     "test:meet-browser": "node tests/meet.browser.mjs",
     "test:centre": "tsx tests/centre.integration.ts",
-    "test:centre-browser": "node tests/centre.browser.mjs"
+    "test:centre-browser": "node tests/centre.browser.mjs",
+    "test:admin-import-workbook": "node --import tsx --test tests/admin-import-workbook.test.mjs"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.1",
