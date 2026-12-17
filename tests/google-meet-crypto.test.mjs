@@ -16,7 +16,9 @@ test("rejects a modified token or a token encrypted under a different key", () =
   const otherKey = randomBytes(32).toString("base64");
   const ciphertext = encryptGoogleRefreshToken("refresh", key);
   const parts = ciphertext.split(".");
-  parts[2] = `${parts[2].slice(0, -2)}aa`;
+  const tamperedCiphertext = Buffer.from(parts[2], "base64url");
+  tamperedCiphertext[0] ^= 1;
+  parts[2] = tamperedCiphertext.toString("base64url");
   assert.throws(() => decryptGoogleRefreshToken(parts.join("."), key));
   assert.throws(() => decryptGoogleRefreshToken(ciphertext, otherKey));
 });
