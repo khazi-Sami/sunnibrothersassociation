@@ -31,7 +31,7 @@ try{
  }
  const admin=await login('admin1@example.test');await admin.page.goto(base+'/education');
  const learnerFilter=await prisma.user.findUnique({where:{email:'student1@example.test'}});
- for(const [label,value] of [['teacher','teacher1@example.test'],['student',learnerFilter.id],['subject','Algebra'],['course','demo-course-0'],['session type','GROUP'],['provider','GOOGLE_MEET'],['status','SCHEDULED']])await admin.page.getByLabel(`Filter by ${label}`,{exact:true}).selectOption(value);
+ for(const [label,value] of [['teacher','teacher1@example.test'],['student',learnerFilter.id],['subject','Algebra'],['course','demo-course-0'],['session type','GROUP'],['provider','GOOGLE_MEET'],['status','SCHEDULED']])await admin.page.getByRole('main').getByLabel(`Filter by ${label}`,{exact:true}).selectOption(value);
  assert.equal(await admin.page.getByRole('heading',{name:'Browser tuition GROUP',exact:true}).count(),1);assert.equal(await admin.page.getByRole('heading',{name:'Browser tuition INDIVIDUAL',exact:true}).count(),0);
  const id=ids[0];assert.equal((await teacher.context.request.post(base+`/api/education/classes/${id}/start`)).status(),200);
  const student=await login('student1@example.test');
