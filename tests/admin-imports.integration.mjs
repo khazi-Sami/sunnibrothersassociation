@@ -308,6 +308,7 @@ try {
         await tx.centreFeeAssignment.deleteMany({ where: { enrollmentId: { in: enrollmentIds } } });
         await tx.centreEnrollment.deleteMany({ where: { id: { in: enrollmentIds } } });
       }
+      if (teacherAssignmentId && sourceYearId) await tx.centreStaffAssignment.deleteMany({ where: { teacherId: teacherAssignmentId, yearId: sourceYearId } });
       if (createdUsers.length) {
         await tx.enrollmentHistory.deleteMany({ where: { studentId: { in: ids } } });
         await tx.enrollment.deleteMany({ where: { studentId: { in: ids } } });
@@ -316,7 +317,6 @@ try {
         await tx.adminNotification.deleteMany({ where: { entityId: { in: ids } } });
         await tx.user.deleteMany({ where: { id: { in: ids } } });
       }
-      if (teacherAssignmentId && sourceYearId) await tx.centreStaffAssignment.deleteMany({ where: { teacherId: teacherAssignmentId, yearId: sourceYearId } });
       if (testPlanIds.length) {
         await tx.centreInstallment.deleteMany({ where: { planId: { in: testPlanIds } } });
         await tx.centreFeePlan.deleteMany({ where: { id: { in: testPlanIds } } });
