@@ -112,7 +112,8 @@ try {
   const concurrentCommits = await Promise.all([0, 1].map(() => requestImport(admin, "commit", "STUDENT_DETAILS", bulkFilename, bulk, preview.batchId)));
   const concurrentBodies = await Promise.all(concurrentCommits.map(response => response.json()));
   assert.ok(concurrentCommits.every(response => response.status() === 200), JSON.stringify(concurrentBodies));
-  assert.equal(concurrentBodies.filter(body => body.importedRows === 100).length, 1, "concurrent retries apply the batch once");
+  assert.ok(concurrentBodies.every(body => body.importedRows === 100), "both requests return the committed batch result");
+  assert.equal(concurrentBodies.filter(body => body.alreadyCommitted !== true).length, 1, "concurrent retries apply the batch once");
   assert.equal(concurrentBodies.filter(body => body.alreadyCommitted === true).length, 1, "the retry sees committed state");
   const commitMs = Math.round(performance.now() - commitStarted);
   const bulkEmails = bulkRows.map(row => row.Email);
