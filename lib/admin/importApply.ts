@@ -154,7 +154,7 @@ export async function applyImport(tx: Tx, actor: Actor, kind: ImportType, rows: 
 export async function withImportLock<T>(db: Db, batchId: string, callback: (tx: Tx) => Promise<T>): Promise<T> {
   if (!("$transaction" in db)) throw new Error("Import transaction is unavailable");
   return db.$transaction(async tx => {
-    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`admin-import:${batchId}`}, 481516))`;
+    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`admin-import:${batchId}`}, 481516))::text AS locked`;
     return callback(tx);
   }, { maxWait: 10000, timeout: 60000 });
 }
