@@ -134,9 +134,25 @@ try {
   assert.equal(csv.status(), 200); assert.match(await csv.text(), /^Row,Field,Error\n"3","Email",/);
   const partialCommit = await requestImport(admin, "commit", "STUDENT_DETAILS", invalidFilename, partialBuffer, partialPreview.batchId);
   assert.equal(partialCommit.status(), 200);
-  const partialResult = await partialCommit.json(); assert.equal(partialResult.importedRows, 1);
+  const partialResult = await partialCommit.json(); assert.equal(partialResult.status, "COMMITTED_WITH_ERRORS"); assert.equal(partialResult.importedRows, 1); assert.equal(partialResult.skippedRows, 1);
+  const partialRetry = await (await requestImport(admin, "commit", "STUDENT_DETAILS", invalidFilename, partialBuffer, partialPreview.batchId)).json();
+  assert.equal(partialRetry.alreadyCommitted, true); assert.equal(partialRetry.importedRows, 1); assert.equal(partialRetry.skippedRows, 1);
   const partialUser = await prisma.user.findUniqueOrThrow({ where: { email: `partial-${stamp.toLowerCase()}@example.test` }, select: { id: true, studentStatus: true } });
   createdUsers.push(partialUser.id); assert.equal(partialUser.studentStatus, "PENDING_APPROVAL");
+  assert.equal(await prisma.user.count({ where: { email: `partial-${stamp.toLowerCase()}@example.test` } }), 1, "retrying a partially valid batch does not duplicate its valid rows");
+  assert.equal(await admin.request.get(`${base}/api/admin/imports/${partialPreview.batchId}/errors`).then(response => response.status()), 200, "row errors remain downloadable after partial commit");
+
+  const changedFilename = `fictional-changed-after-preview-${stamp}.xlsx`;
+  const changedEmail = `changed-${stamp.toLowerCase()}@example.test`;
+  const changedBuffer = await makeFile("STUDENT_DETAILS", [studentRow(204, changedEmail)], changedFilename);
+  const changedPreview = await (await requestImport(admin, "preview", "STUDENT_DETAILS", changedFilename, changedBuffer)).json();
+  assert.equal(changedPreview.validRows, 1);
+  const competingAccount = await prisma.user.create({ data: { name: "Fictional Competing Account", email: changedEmail, password: "fixture-only-password", role: "STUDENT", studentNumber: `RACE-${stamp}`, studentStatus: "PENDING_APPROVAL", isActive: true }, select: { id: true } });
+  createdUsers.push(competingAccount.id);
+  const changedCommit = await requestImport(admin, "commit", "STUDENT_DETAILS", changedFilename, changedBuffer, changedPreview.batchId);
+  assert.equal(changedCommit.status(), 409, "rows changed after preview require a new explicit review");
+  assert.equal(await prisma.user.count({ where: { email: changedEmail } }), 1, "changed rows are not applied during stale-preview recovery");
+
   const collisionFilename = `fictional-duplicate-student-id-${stamp}.xlsx`;
   const collisionBuffer = await makeFile("STUDENT_DETAILS", [studentRow(203, `collision-${stamp.toLowerCase()}@example.test`, importedUsers[0].studentNumber)], collisionFilename);
   const collisionPreview = await (await requestImport(admin, "preview", "STUDENT_DETAILS", collisionFilename, collisionBuffer)).json();

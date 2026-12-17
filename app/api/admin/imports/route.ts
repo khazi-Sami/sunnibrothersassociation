@@ -2,13 +2,28 @@ import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
 import { getCurrentDatabaseUser } from "@/lib/databaseAuth";
 import { getPrisma } from "@/lib/prisma";
-import { isImportType } from "@/lib/admin/importCatalog";
+import { isImportType, type ImportValidation } from "@/lib/admin/importCatalog";
 import { validateImport } from "@/lib/admin/importValidation";
 import { applyImport, withImportLock } from "@/lib/admin/importApply";
 import { MAX_IMPORT_FILE_BYTES, parseXlsx, WorkbookError } from "@/lib/admin/xlsx";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
+
+const isCommitted = (status: string) => status === "COMMITTED" || status === "COMMITTED_WITH_ERRORS";
+
+function validationFingerprint(validation: ImportValidation) {
+  return createHash("sha256").update(JSON.stringify({
+    validRows: validation.preview.map(({ rowNumber, action }) => [rowNumber, action]),
+    issues: validation.issues.map(({ rowNumber, field, message }) => [rowNumber, field, message]),
+  })).digest("hex");
+}
+
+function storedValidationFingerprint(plan: unknown) {
+  if (!plan || typeof plan !== "object" || Array.isArray(plan)) return null;
+  const value = (plan as Record<string, unknown>).validationFingerprint;
+  return typeof value === "string" ? value : null;
+}
 
 async function admin() {
   const user = await getCurrentDatabaseUser();
@@ -58,44 +73,46 @@ export async function POST(request: Request) {
 
     if (mode === "preview") {
       const already = await prisma.adminImportBatch.findUnique({ where: { kind_sourceHash: { kind: kindValue, sourceHash } }, select: { id: true, status: true, committedRows: true } });
-      if (already?.status === "COMMITTED") return NextResponse.json({ error: "This exact workbook was already imported.", batchId: already.id, status: already.status, committedRows: already.committedRows }, { status: 409 });
+      if (already && isCommitted(already.status)) return NextResponse.json({ error: "This exact workbook was already imported.", batchId: already.id, status: already.status, committedRows: already.committedRows }, { status: 409 });
       const validation = await validateImport(prisma, kindValue, rows);
+      const fingerprint = validationFingerprint(validation);
       const rowErrors = validation.issues.slice(0, 1000);
       const batch = await prisma.adminImportBatch.upsert({
         where: { kind_sourceHash: { kind: kindValue, sourceHash } },
         create: {
           kind: kindValue, filename: file.name.slice(0, 180), sourceHash, status: "PREVIEWED",
           totalRows: rows.length, validRows: validation.validRows.length, errorRows: validation.issues.length,
-          rowErrors: rowErrors as unknown as object[], createdById: user.id,
+          rowErrors: rowErrors as unknown as object[], plan: { validationFingerprint: fingerprint }, createdById: user.id,
         },
-        update: { filename: file.name.slice(0, 180), totalRows: rows.length, validRows: validation.validRows.length, errorRows: validation.issues.length, rowErrors: rowErrors as unknown as object[] },
+        update: { filename: file.name.slice(0, 180), totalRows: rows.length, validRows: validation.validRows.length, errorRows: validation.issues.length, rowErrors: rowErrors as unknown as object[], plan: { validationFingerprint: fingerprint } },
         select: { id: true, status: true, committedRows: true, committedAt: true },
       });
-      await prisma.adminImportBatch.updateMany({ where: { id: batch.id, status: { not: "COMMITTED" } }, data: { status: "PREVIEWED" } });
+      await prisma.adminImportBatch.updateMany({ where: { id: batch.id, status: { notIn: ["COMMITTED", "COMMITTED_WITH_ERRORS"] } }, data: { status: "PREVIEWED" } });
       const state = await prisma.adminImportBatch.findUniqueOrThrow({ where: { id: batch.id }, select: { id: true, status: true, committedRows: true } });
-      if (state.status === "COMMITTED") return NextResponse.json({ error: "This exact workbook was already imported.", batchId: state.id, status: state.status, committedRows: state.committedRows }, { status: 409 });
+      if (isCommitted(state.status)) return NextResponse.json({ error: "This exact workbook was already imported.", batchId: state.id, status: state.status, committedRows: state.committedRows }, { status: 409 });
       return NextResponse.json({ batchId: state.id, kind: kindValue, filename: file.name.slice(0, 180), totalRows: rows.length, validRows: validation.validRows.length, errorRows: validation.issues.length, preview: validation.preview, issues: rowErrors, issuesTruncated: validation.issues.length > rowErrors.length }, { headers: { "Cache-Control": "private, no-store" } });
     }
 
     if (typeof batchId !== "string" || batchId.length > 128) return NextResponse.json({ error: "Run a dry-run preview before confirming this import." }, { status: 400 });
     const existing = await prisma.adminImportBatch.findUnique({ where: { id: batchId } });
     if (!existing || existing.kind !== kindValue || existing.sourceHash !== sourceHash) return NextResponse.json({ error: "The file does not match the selected preview. Preview it again." }, { status: 409 });
-    if (existing.status === "COMMITTED") return NextResponse.json({ batchId, status: "COMMITTED", importedRows: existing.committedRows, alreadyCommitted: true });
+    if (isCommitted(existing.status)) return NextResponse.json({ batchId, status: existing.status, importedRows: existing.committedRows, skippedRows: Math.max(0, existing.totalRows - existing.committedRows), alreadyCommitted: true });
     const result = await withImportLock(prisma, batchId, async tx => {
       const batch = await tx.adminImportBatch.findUnique({ where: { id: batchId } });
       if (!batch || batch.kind !== kindValue || batch.sourceHash !== sourceHash) throw new Error("Import preview changed. Preview the workbook again.");
-      if (batch.status === "COMMITTED") return { status: "COMMITTED", importedRows: batch.committedRows, alreadyCommitted: true };
+      if (isCommitted(batch.status)) return { status: batch.status, importedRows: batch.committedRows, skippedRows: Math.max(0, batch.totalRows - batch.committedRows), alreadyCommitted: true };
       const validation = await validateImport(tx, kindValue, rows);
-      if (validation.issues.length) {
+      if (storedValidationFingerprint(batch.plan) !== validationFingerprint(validation) || validation.validRows.length === 0) {
         await tx.adminImportBatch.update({ where: { id: batch.id }, data: { status: "NEEDS_REVIEW", validRows: validation.validRows.length, errorRows: validation.issues.length, rowErrors: validation.issues.slice(0, 1000) as unknown as object[] } });
         return { status: "NEEDS_REVIEW", issues: validation.issues.slice(0, 1000), issuesTruncated: validation.issues.length > 1000 };
       }
       const applied = await applyImport(tx, user, kindValue, validation.validRows);
-      await tx.adminImportBatch.update({ where: { id: batch.id }, data: { status: "COMMITTED", committedRows: applied.createdRows, committedAt: new Date(), validRows: validation.validRows.length, errorRows: 0, rowErrors: [] } });
-      return { status: "COMMITTED", importedRows: applied.createdRows, alreadyCommitted: false };
+      const status = validation.issues.length ? "COMMITTED_WITH_ERRORS" : "COMMITTED";
+      await tx.adminImportBatch.update({ where: { id: batch.id }, data: { status, committedRows: applied.createdRows, committedAt: new Date(), validRows: validation.validRows.length, errorRows: validation.issues.length, rowErrors: validation.issues.slice(0, 1000) as unknown as object[] } });
+      return { status, importedRows: applied.createdRows, skippedRows: Math.max(0, rows.length - validation.validRows.length), alreadyCommitted: false };
     });
     if (result.status === "NEEDS_REVIEW") return NextResponse.json({ error: "The workbook changed or conflicts were added since preview. Review these rows and preview again.", ...result }, { status: 409 });
-    if (result.status !== "COMMITTED") return NextResponse.json({ error: "Import did not complete." }, { status: 500 });
+    if (!isCommitted(result.status)) return NextResponse.json({ error: "Import did not complete." }, { status: 500 });
     return NextResponse.json({ batchId, ...result });
   } catch (error) {
     if (error instanceof WorkbookError) return NextResponse.json({ error: error.message }, { status: 400 });
