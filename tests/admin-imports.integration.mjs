@@ -131,7 +131,7 @@ try {
   const partialPreview = await (await requestImport(admin, "preview", "STUDENT_DETAILS", invalidFilename, partialBuffer)).json();
   assert.equal(partialPreview.validRows, 1); assert.equal(partialPreview.errorRows, 1);
   const csv = await admin.request.get(`${base}/api/admin/imports/${partialPreview.batchId}/errors`);
-  assert.equal(csv.status(), 200); assert.match(await csv.text(), /^Row,Field,Error\n3,Email,/);
+  assert.equal(csv.status(), 200); assert.match(await csv.text(), /^Row,Field,Error\n"3","Email",/);
   const partialCommit = await requestImport(admin, "commit", "STUDENT_DETAILS", invalidFilename, partialBuffer, partialPreview.batchId);
   assert.equal(partialCommit.status(), 200);
   const partialResult = await partialCommit.json(); assert.equal(partialResult.importedRows, 1);
