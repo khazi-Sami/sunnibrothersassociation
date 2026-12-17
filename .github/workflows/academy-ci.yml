@@ -63,6 +63,9 @@ jobs:
       - run: node tests/meet.browser.mjs
       - run: node tests/centre.browser.mjs
       - run: node --import tsx tests/admin-imports.integration.mjs
+      - name: Print isolated app diagnostics on failure
+        if: failure()
+        run: tail -n 250 /tmp/academy-ci.log
       - uses: actions/upload-artifact@v4
         if: always()
         with:
