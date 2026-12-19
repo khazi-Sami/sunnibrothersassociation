@@ -8,30 +8,41 @@
     "postinstall": "prisma generate",
     "build": "next build",
     "start": "next start",
-    "test:education": "node tests/education-video-links.test.cjs",
+    "test:education": "node tests/education-video-links.test.cjs && node tests/education-access.test.cjs && node --import tsx --test tests/education-recurrence.test.mjs",
     "test:attendance": "node tests/attendance.test.cjs",
     "test:authorization": "node tests/authorization.test.cjs",
     "test:family-assistance": "node tests/family-assistance.test.cjs",
     "test:release-cleanup": "node tests/release-cleanup.test.cjs",
     "test:admin-crud": "node tests/admin-crud.test.cjs",
     "lint": "eslint",
-    "prisma:seed": "node prisma/seed.js"
+    "prisma:seed": "node prisma/seed.js",
+    "test:meet": "node tests/meet.integration.mjs",
+    "test:google-meet": "node --import tsx --test tests/google-meet-provider.test.mjs tests/google-meet-crypto.test.mjs",
+    "test:meet-browser": "node tests/meet.browser.mjs",
+    "test:centre": "tsx tests/centre.integration.ts",
+    "test:centre-browser": "node tests/centre.browser.mjs",
+    "test:finance": "node --import tsx --test tests/finance-data.test.mjs",
+    "test:finance-salary-browser": "node tests/finance-salary.browser.mjs",
+    "test:admin-export-browser": "node tests/admin-exports.browser.mjs",
+    "test:admin-import-workbook": "node --import tsx --test tests/admin-import-workbook.test.mjs"
   },
   "dependencies": {
-    "@prisma/adapter-pg": "^6.19.2",
-    "@prisma/client": "^6.19.3",
+    "@prisma/adapter-pg": "^7.10.1",
+    "@prisma/client": "^7.10.1",
     "bcrypt": "^6.0.0",
     "dotenv": "^17.3.1",
+    "fflate": "^0.8.4",
+    "jspdf": "^4.2.1",
+    "jspdf-autotable": "^5.0.9",
     "lucide-react": "^1.33.0",
     "motion": "^13.1.1",
-    "next": "^16.3.3",
+    "next": "^16.4.6",
     "next-auth": "^4.24.15",
     "pg": "^8.20.0",
-    "prisma": "^6.19.3",
-    "razorpay": "^2.9.6",
+    "razorpay": "^2.9.8",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
-    "zod": "^4.4.3"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
@@ -41,8 +52,16 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",
-    "eslint-config-next": "16.1.6",
+    "eslint-config-next": "^16.4.6",
+    "playwright": "^1.65.1",
+    "prisma": "^7.10.1",
     "tailwindcss": "^4",
+    "tsx": "^4.23.16",
     "typescript": "^5"
+  },
+  "overrides": {
+    "@prisma/config": {
+      "effect": "3.22.5"
+    }
   }
 }

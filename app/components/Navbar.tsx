@@ -1,7 +1,6 @@
 "use client";
 
 import { ArrowUpRight, Menu, X, UserRound } from "lucide-react";
-import { motion, useReducedMotion } from "motion/react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -19,33 +18,16 @@ const links = [
 ];
 
 function BrandMark() {
-  const reduceMotion = useReducedMotion();
-
   return (
-    <motion.span
-      className="site-brand__mark"
-      whileHover={reduceMotion ? undefined : { scale: 1.06, rotateY: 10, rotateX: -6 }}
-      transition={{ type: "spring", stiffness: 260, damping: 18 }}
-    >
-      <motion.span
-        className="site-brand__orbit"
-        aria-hidden="true"
-        animate={reduceMotion ? undefined : { rotate: 360 }}
-        transition={{ duration: 18, repeat: Infinity, ease: "linear" }}
-      >
+    <span className="site-brand__mark">
+      <span className="site-brand__orbit" aria-hidden="true">
         <i /><i /><i />
-      </motion.span>
+      </span>
       <span className="site-brand__logo">
         <Image src="/sba-logo.jpg" alt="" width={52} height={52} priority />
-        <motion.span
-          className="site-brand__glint"
-          aria-hidden="true"
-          animate={reduceMotion ? undefined : { x: ["-170%", "210%"] }}
-          transition={{ duration: 3.8, repeat: Infinity, repeatDelay: 4.2, ease: "easeInOut" }}
-        />
       </span>
       <span className="site-brand__seal" aria-hidden="true">SBA</span>
-    </motion.span>
+    </span>
   );
 }
 
@@ -58,6 +40,7 @@ function AccountLinks({ role, mobile, onClose }: { role: "ADMIN" | "TEACHER" | "
     {role === "ADMIN" ? <Link href="/admin/attendance" onClick={onClose}>Attendance</Link> : null}
     {role === "TEACHER" ? <Link href="/teacher/attendance" onClick={onClose}>Attendance</Link> : null}
     {role === "STUDENT" ? <Link href="/attendance" onClick={onClose}>My Attendance</Link> : null}
+    {role !== "ADMIN" && <Link href="/centre/attendance" onClick={onClose}>Centre attendance</Link>}
     <Link href="/profile" onClick={onClose}>My Profile</Link>
     <button type="button" onClick={() => { onClose(); void signOut({ callbackUrl: "/" }); }}>Sign out</button>
   </div>;

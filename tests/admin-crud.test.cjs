@@ -13,6 +13,17 @@ assert.match(students, /bcrypt\.hash/);
 assert.match(students, /role:"STUDENT"/);
 assert.match(students, /classAttendances:true/);
 assert.match(students, /assistanceRequests:true/);
+assert.doesNotMatch(students, /classes:\s*\{\s*select:\s*\{\s*id:\s*true,\s*title:\s*true,\s*scheduledAt/);
+assert.match(read("app/admin/students/page.tsx"), /sba-student-link/);
+const studentProfile = read("app/admin/students/[id]/page.tsx");
+assert.match(studentProfile, /await requireRole\("ADMIN"\)/);
+assert.match(studentProfile, /where: \{ id, role: "STUDENT" \}/);
+assert.match(studentProfile, /Guardian and private contact details/);
+assert.match(studentProfile, /centreStudentAttendance\.groupBy/);
+assert.match(studentProfile, /classAttendance\.groupBy/);
+assert.match(studentProfile, /payment\.reversal/);
+assert.match(studentProfile, /studentStatusHistory\.findMany/);
+assert.match(studentProfile, /enrollmentHistory\.findMany/);
 
 const teachers = read("app/api/admin/teachers/[id]/route.ts");
 assert.match(teachers, /role:"TEACHER"/);
@@ -48,5 +59,18 @@ assert.match(families, /Only empty families without assistance history/);
 const salaries = read("app/api/admin/salaries/route.ts");
 assert.match(salaries, /PAID/);
 assert.match(salaries, /retained for financial audit/);
+
+const adminSearch = read("app/api/admin/search/route.ts");
+assert.match(adminSearch, /actor\.role !== "ADMIN"/);
+assert.match(adminSearch, /take: 4/);
+assert.match(adminSearch, /Cache-Control.*private, no-store/);
+assert.match(adminSearch, /href: `\/admin\/students\/\$\{item\.id\}`/);
+assert.doesNotMatch(adminSearch, /primaryGuardianPhone/);
+
+assert.match(students, /skip: offset, take: limit/);
+assert.match(students, /hasMore: offset \+ students\.length < total/);
+assert.match(read("app/api/centre/route.ts"), /view==="adminOverview"/);
+assert.match(read("app/admin/AdminOperationsSnapshot.tsx"), /Verified funds/);
+assert.match(read("app/components/sba/AdminShell.tsx"), /sba-admin-breadcrumbs/);
 
 console.log("admin CRUD authorization and retention tests passed");

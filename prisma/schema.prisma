@@ -4,8 +4,6 @@ generator client {
 
 datasource db {
   provider  = "postgresql"
-  url       = env("DATABASE_URL")
-  directUrl = env("DIRECT_URL")
 }
 
 enum Role {
@@ -14,15 +12,80 @@ enum Role {
   STUDENT
 }
 
+enum StudentAccountStatus {
+  PENDING_APPROVAL
+  ACTIVE
+  REJECTED
+  SUSPENDED
+}
+
+model StudentStatusHistory {
+  id String @id @default(cuid())
+  studentId String
+  actorId String
+  fromStatus StudentAccountStatus?
+  toStatus StudentAccountStatus
+  reason String?
+  createdAt DateTime @default(now())
+  @@index([studentId, createdAt])
+}
+
+model StudentNotification {
+  id String @id @default(cuid())
+  studentId String
+  type String
+  title String
+  message String
+  isRead Boolean @default(false)
+  createdAt DateTime @default(now())
+  @@index([studentId, isRead, createdAt])
+}
+
+model EnrollmentHistory {
+  id String @id @default(cuid())
+  studentId String
+  courseId String
+  actorId String
+  action String
+  createdAt DateTime @default(now())
+  @@index([studentId, createdAt])
+}
+
+enum AccountTokenType {
+  PASSWORD_RESET
+  EMAIL_VERIFICATION
+}
+
+model AccountToken {
+  id String @id @default(cuid())
+  userId String
+  tokenHash String @unique
+  email String?
+  type AccountTokenType
+  expiresAt DateTime
+  usedAt DateTime?
+  createdAt DateTime @default(now())
+  @@index([userId, type])
+}
+
 model User {
   id                 String            @id @default(cuid())
   name               String?
   email              String            @unique
   password           String
+  sessionVersion     Int @default(0)
+  emailVerifiedAt    DateTime?
   role               Role              @default(STUDENT)
+  isActive           Boolean           @default(true)
+  studentStatus      StudentAccountStatus @default(ACTIVE)
+  studentNumber      String?           @unique
+  approvedById       String?
+  approvedAt         DateTime?
+  rejectionReason    String?
   coursesTaught      Course[]          @relation("TeacherCourses")
   enrollments        Enrollment[]
   classesTaught      Class[]           @relation("TeacherClasses")
+  tutorialProgress   TutorialProgress[]
   recordingsUploaded Recording[]       @relation("UserRecordings")
   classAttendances   ClassAttendance[] @relation("StudentClassAttendance")
   attendanceMarks    ClassAttendance[] @relation("AttendanceMarkers")
@@ -38,6 +101,11 @@ model User {
   relatedTransactions FinanceTransaction[] @relation("TransactionTeacher")
   studentTransactions FinanceTransaction[] @relation("TransactionStudent")
   createdTransactions FinanceTransaction[] @relation("TransactionCreator")
+  centreEnrollments CentreEnrollment[]
+  centreStaffAssignments CentreStaffAssignment[]
+  centreStaffAttendance CentreStaffAttendance[]
+  googleMeetConnection GoogleMeetConnection?
+  classSeries ClassSeries[]
   createdAt          DateTime          @default(now())
   updatedAt          DateTime          @updatedAt
 }
@@ -47,6 +115,13 @@ model StudentProfile {
   userId                String   @unique
   fullName              String
   phone                 String?
+  profileImage          String?
+  address               String?
+  state                 String?
+  country               String?
+  postalCode            String?
+  preferredLanguage     String?
+  guardianRelationship  String?
   dateOfBirth           DateTime?
   schoolOrCollege       String?
   gradeOrClass          String?
@@ -171,12 +246,16 @@ model TeacherSalaryPayment {
   createdById String
   teacher User @relation("TeacherSalary", fields: [teacherId], references: [id], onDelete: Cascade)
   createdBy User @relation("SalaryCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  disbursements TeacherSalaryDisbursement[]
+  reconciliations TeacherSalaryReconciliation[]
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   @@unique([teacherId, month, year])
 }
 
 model FinanceTransaction {
+  sourceKey String? @unique
+  paymentAccount String?
   id String @id @default(cuid())
   type FinanceType
   category String
@@ -191,9 +270,64 @@ model FinanceTransaction {
   relatedTeacher User? @relation("TransactionTeacher", fields: [relatedTeacherId], references: [id], onDelete: SetNull)
   relatedStudent User? @relation("TransactionStudent", fields: [relatedStudentId], references: [id], onDelete: SetNull)
   createdBy User @relation("TransactionCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  correctionOfId String?
+  correctionReason String?
+  correctionOf FinanceTransaction? @relation("FinanceTransactionCorrections", fields: [correctionOfId], references: [id], onDelete: Restrict)
+  corrections FinanceTransaction[] @relation("FinanceTransactionCorrections")
+  salaryDisbursement TeacherSalaryDisbursement? @relation("SalaryDisbursementLedger")
+  salaryReversal TeacherSalaryReversal? @relation("SalaryReversalLedger")
+  salaryReconciliations TeacherSalaryReconciliation[] @relation("SalaryReconciliationLedger")
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   @@index([type, transactionDate])
+  @@index([correctionOfId])
+}
+
+model TeacherSalaryDisbursement {
+  id String @id @default(cuid())
+  salaryId String
+  requestKey String @unique
+  amount Int
+  account String
+  paidOn DateTime @db.Date
+  reference String?
+  ledgerTransactionId String @unique
+  createdById String
+  createdAt DateTime @default(now())
+  salary TeacherSalaryPayment @relation(fields: [salaryId], references: [id], onDelete: Restrict)
+  ledgerTransaction FinanceTransaction @relation("SalaryDisbursementLedger", fields: [ledgerTransactionId], references: [id], onDelete: Restrict)
+  reversal TeacherSalaryReversal?
+
+  @@index([salaryId, paidOn])
+}
+
+model TeacherSalaryReconciliation {
+  id String @id @default(cuid())
+  salaryId String
+  amount Int
+  ledgerTransactionId String?
+  requestKey String @unique
+  note String
+  actorId String
+  createdAt DateTime @default(now())
+  salary TeacherSalaryPayment @relation(fields: [salaryId], references: [id], onDelete: Restrict)
+  ledgerTransaction FinanceTransaction? @relation("SalaryReconciliationLedger", fields: [ledgerTransactionId], references: [id], onDelete: Restrict)
+
+  @@index([salaryId, createdAt])
+  @@index([ledgerTransactionId])
+}
+
+model TeacherSalaryReversal {
+  id String @id @default(cuid())
+  disbursementId String @unique
+  requestKey String @unique
+  ledgerTransactionId String @unique
+  reason String
+  reversedOn DateTime @db.Date
+  actorId String
+  createdAt DateTime @default(now())
+  disbursement TeacherSalaryDisbursement @relation(fields: [disbursementId], references: [id], onDelete: Restrict)
+  ledgerTransaction FinanceTransaction @relation("SalaryReversalLedger", fields: [ledgerTransactionId], references: [id], onDelete: Restrict)
 }
 
 enum TeacherStatus {
@@ -250,6 +384,25 @@ enum ClassType {
   GOOGLE_MEET
 }
 
+enum GoogleMeetConnectionStatus {
+  CONNECTED
+  REAUTH_REQUIRED
+}
+
+enum GoogleMeetOperationStatus {
+  CREATING
+  SPACE_READY
+  COMPLETED
+  FAILED
+  UNKNOWN
+}
+
+enum RecurrenceFrequency {
+  NONE
+  DAILY
+  WEEKLY
+}
+
 model Course {
   id          String       @id @default(cuid())
   title       String
@@ -258,6 +411,7 @@ model Course {
   teacher     User         @relation("TeacherCourses", fields: [teacherId], references: [id], onDelete: Cascade)
   enrollments Enrollment[]
   classes     Class[]
+  classSeries ClassSeries[]
   createdAt   DateTime     @default(now())
   updatedAt   DateTime     @updatedAt
 
@@ -278,6 +432,9 @@ model Enrollment {
 }
 
 model Class {
+  sessionType String @default("COURSE")
+  subject String?
+  assignedStudentIds String[] @default([])
   id              String            @id @default(cuid())
   courseId        String
   course          Course            @relation(fields: [courseId], references: [id], onDelete: Cascade)
@@ -286,6 +443,11 @@ model Class {
   classType       ClassType         @default(YOUTUBE_LIVE)
   youtubeVideoId  String?
   googleMeetUrl   String?
+  googleSpaceName String?
+  googleConferenceEndedAt DateTime?
+  seriesId        String?
+  seriesIndex     Int?
+  series          ClassSeries?      @relation(fields: [seriesId], references: [id], onDelete: SetNull)
   scheduledAt     DateTime
   durationMinutes Int               @default(60)
   status          ClassStatus       @default(SCHEDULED)
@@ -300,9 +462,63 @@ model Class {
   @@index([teacherId])
   @@index([courseId])
   @@index([scheduledAt])
+  @@index([status, scheduledAt])
+  @@index([seriesId, scheduledAt])
+  @@unique([seriesId, seriesIndex])
+}
+
+model ClassSeries {
+  id          String @id @default(cuid())
+  requestKey  String? @unique
+  inputHash   String?
+  teacherId   String
+  teacher     User @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  courseId    String
+  course      Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  frequency   RecurrenceFrequency @default(NONE)
+  weekdays    Int[] @default([])
+  startsAt    DateTime
+  endsAt      DateTime?
+  timeZone    String @default("Asia/Kolkata")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  classes     Class[]
+
+  @@index([teacherId, startsAt])
+  @@index([courseId, startsAt])
+}
+
+model GoogleMeetConnection {
+  id                    String @id @default(cuid())
+  userId                String @unique
+  user                  User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  googleEmail           String
+  encryptedRefreshToken String
+  status                GoogleMeetConnectionStatus @default(CONNECTED)
+  connectedAt           DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+}
+
+model GoogleMeetOperation {
+  id              String @id @default(cuid())
+  classId         String @unique
+  requestKey      String
+  teacherId       String
+  inputHash       String
+  status          GoogleMeetOperationStatus @default(CREATING)
+  googleSpaceName String?
+  meetingUri      String?
+  errorCode       String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([teacherId, status, updatedAt])
 }
 
 model Recording {
+  subject        String?
+  chapter        String?
+  progress       TutorialProgress[]
   id             String   @id @default(cuid())
   classId        String
   class          Class    @relation(fields: [classId], references: [id], onDelete: Cascade)
@@ -320,6 +536,7 @@ model Recording {
 }
 
 model ClassAttendance {
+  joinClickedAt DateTime?
   id         String    @id @default(cuid())
   classId    String
   class      Class     @relation(fields: [classId], references: [id], onDelete: Cascade)
@@ -386,4 +603,274 @@ model AnalyticsEvent {
   @@index([eventName, occurredAt])
   @@index([path, occurredAt])
   @@index([sessionId, occurredAt])
+}
+
+model SignupRateLimit {
+  key       String   @id
+  attempts  Int      @default(1)
+  expiresAt DateTime
+
+  @@index([expiresAt])
+}
+
+model TutorialProgress {
+  studentId   String
+  recordingId String
+  completed   Boolean  @default(false)
+  updatedAt   DateTime @updatedAt
+  student     User     @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  recording   Recording @relation(fields: [recordingId], references: [id], onDelete: Cascade)
+  @@id([studentId, recordingId])
+  @@index([studentId, updatedAt])
+}
+
+// Physical centre records are independent of online ClassAttendance.
+model CentreAcademicYear {
+  id               String                  @id @default(cuid())
+  name             String                  @unique
+  startsOn         DateTime                @db.Date
+  endsOn           DateTime                @db.Date
+  enrollments      CentreEnrollment[]
+  staffAssignments CentreStaffAssignment[]
+  feePlans         CentreFeePlan[]
+  reports          CentreReport[]
+}
+
+model CentreGrade {
+  id               String                  @id @default(cuid())
+  name             String                  @unique
+  sortOrder        Int                     @default(0)
+  enrollments      CentreEnrollment[]
+  staffAssignments CentreStaffAssignment[]
+  feePlans         CentreFeePlan[]
+}
+
+model CentreEnrollment {
+  isAdmission Boolean                   @default(true)
+  endReason   String?
+  id          String                    @id @default(cuid())
+  yearId      String
+  gradeId     String
+  studentId   String
+  startsOn    DateTime                  @db.Date
+  endsOn      DateTime?                 @db.Date
+  year        CentreAcademicYear        @relation(fields: [yearId], references: [id], onDelete: Restrict)
+  grade       CentreGrade               @relation(fields: [gradeId], references: [id], onDelete: Restrict)
+  student     User                      @relation(fields: [studentId], references: [id], onDelete: Restrict)
+  attendance  CentreStudentAttendance[]
+  fees        CentreFeeAssignment[]
+
+  @@unique([studentId, yearId, startsOn])
+  @@index([yearId, gradeId, startsOn, endsOn])
+}
+
+model AdminImportBatch {
+  id            String    @id @default(cuid())
+  kind          String
+  filename      String
+  sourceHash    String
+  status        String    @default("PREVIEWED")
+  totalRows     Int
+  validRows     Int
+  errorRows     Int
+  committedRows Int       @default(0)
+  rowErrors     Json      @default("[]")
+  plan          Json?
+  createdById   String
+  createdAt     DateTime  @default(now())
+  committedAt   DateTime?
+
+  @@unique([kind, sourceHash])
+  @@index([createdAt])
+  @@index([createdById, createdAt])
+}
+
+model CentreStaffAssignment {
+  id        String             @id @default(cuid())
+  yearId    String
+  gradeId   String
+  teacherId String
+  year      CentreAcademicYear @relation(fields: [yearId], references: [id], onDelete: Restrict)
+  grade     CentreGrade        @relation(fields: [gradeId], references: [id], onDelete: Restrict)
+  teacher   User               @relation(fields: [teacherId], references: [id], onDelete: Restrict)
+
+  @@unique([yearId, gradeId, teacherId])
+}
+
+model CentreStudentAttendance {
+  id           String           @id @default(cuid())
+  enrollmentId String
+  day          DateTime         @db.Date
+  status       AttendanceStatus @default(UNMARKED)
+  remarks      String?
+  markedById   String
+  updatedAt    DateTime         @updatedAt
+  enrollment   CentreEnrollment @relation(fields: [enrollmentId], references: [id], onDelete: Restrict)
+
+  @@unique([enrollmentId, day])
+  @@index([day, status])
+}
+
+enum CentreStaffStatus {
+  PRESENT
+  ABSENT
+  LATE
+  LEAVE
+  HOLIDAY
+  UNMARKED
+}
+
+model CentreStaffAttendance {
+  id         String            @id @default(cuid())
+  staffId    String
+  day        DateTime          @db.Date
+  status     CentreStaffStatus @default(UNMARKED)
+  checkIn    DateTime?
+  checkOut   DateTime?
+  remarks    String?
+  markedById String
+  updatedAt  DateTime          @updatedAt
+  staff      User              @relation(fields: [staffId], references: [id], onDelete: Restrict)
+
+  @@unique([staffId, day])
+  @@index([day, status])
+}
+
+model CentreAudit {
+  id         String   @id @default(cuid())
+  actorId    String
+  entityType String
+  entityId   String
+  action     String
+  before     Json?
+  after      Json?
+  reason     String?
+  createdAt  DateTime @default(now())
+
+  @@index([entityType, entityId, createdAt])
+}
+
+model CentreFeePlan {
+  id           String              @id @default(cuid())
+  yearId       String
+  gradeId      String
+  name         String
+  year         CentreAcademicYear  @relation(fields: [yearId], references: [id], onDelete: Restrict)
+  grade        CentreGrade         @relation(fields: [gradeId], references: [id], onDelete: Restrict)
+  installments CentreInstallment[]
+
+  @@unique([yearId, gradeId])
+}
+
+model CentreInstallment {
+  id          String                @id @default(cuid())
+  planId      String
+  label       String
+  dueOn       DateTime              @db.Date
+  amount      Int
+  sortOrder   Int
+  plan        CentreFeePlan         @relation(fields: [planId], references: [id], onDelete: Restrict)
+  assignments CentreFeeAssignment[]
+
+  @@unique([planId, sortOrder])
+}
+
+model CentreFeeAssignment {
+  id               String            @id @default(cuid())
+  enrollmentId     String
+  installmentId    String
+  amount           Int
+  concession       Int               @default(0)
+  concessionReason String?
+  enrollment       CentreEnrollment  @relation(fields: [enrollmentId], references: [id], onDelete: Restrict)
+  installment      CentreInstallment @relation(fields: [installmentId], references: [id], onDelete: Restrict)
+  payments         CentrePayment[]
+  concessions      CentreConcession[]
+
+  @@unique([enrollmentId, installmentId])
+}
+
+model CentreConcession {
+  id           String              @id @default(cuid())
+  assignmentId String
+  revision     Int
+  amount       Int
+  effectiveOn  DateTime            @db.Date
+  reason       String
+  actorId      String
+  createdAt    DateTime            @default(now())
+  assignment   CentreFeeAssignment @relation(fields: [assignmentId], references: [id], onDelete: Restrict)
+
+  @@unique([assignmentId, revision])
+  @@index([assignmentId, effectiveOn, revision])
+}
+
+model CentrePayment {
+  id           String                 @id @default(cuid())
+  assignmentId String
+  requestKey   String                 @unique
+  receiptNo    String                 @unique
+  amount       Int
+  mode         String
+  account      String
+  reference    String?
+  paidOn       DateTime               @db.Date
+  createdById  String
+  createdAt    DateTime               @default(now())
+  assignment   CentreFeeAssignment    @relation(fields: [assignmentId], references: [id], onDelete: Restrict)
+  reversal     CentrePaymentReversal?
+
+  @@index([assignmentId, paidOn])
+  @@index([paidOn])
+}
+
+model CentrePaymentReversal {
+  id         String        @id @default(cuid())
+  paymentId  String        @unique
+  reason     String
+  reversedOn DateTime      @db.Date
+  actorId    String
+  createdAt  DateTime      @default(now())
+  payment    CentrePayment @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+
+  @@index([reversedOn])
+}
+
+model CentreOpeningBalance {
+  id           String   @id @default(cuid())
+  effectiveOn  DateTime @db.Date
+  account      String   @default("TOTAL")
+  amount       Int
+  evidence     String
+  verifiedById String
+  createdAt    DateTime @default(now())
+
+  @@unique([effectiveOn, account])
+}
+
+model CentreReport {
+  id             String                @id @default(cuid())
+  yearId         String
+  day            DateTime              @db.Date
+  status         String                @default("DRAFT")
+  currentVersion Int                   @default(1)
+  year           CentreAcademicYear    @relation(fields: [yearId], references: [id], onDelete: Restrict)
+  versions       CentreReportVersion[]
+
+  @@unique([yearId, day])
+}
+
+model CentreReportVersion {
+  id               String       @id @default(cuid())
+  reportId         String
+  version          Int
+  snapshot         Json
+  preparedById     String
+  correctionReason String?
+  createdAt        DateTime     @default(now())
+  publishedAt      DateTime?
+  publishedById    String?
+  report           CentreReport @relation(fields: [reportId], references: [id], onDelete: Restrict)
+
+  @@unique([reportId, version])
 }

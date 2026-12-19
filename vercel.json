@@ -1,0 +1,11 @@
+{
+  "regions": [
+    "sin1"
+  ],
+  "crons": [
+    {
+      "path": "/api/cron/centre-reports",
+      "schedule": "35 18 * * *"
+    }
+  ]
+}

@@ -79,6 +79,8 @@ async function getClassQuestionAccess(classId: string, userId: string, role: str
     where: { id: classId },
     select: {
       id: true,
+      sessionType: true,
+      assignedStudentIds: true,
       teacherId: true,
       status: true,
       course: {
@@ -97,7 +99,7 @@ async function getClassQuestionAccess(classId: string, userId: string, role: str
   }
 
   const isTeacher = role === "ADMIN" || (role === "TEACHER" && teacherStatus === "ACTIVE" && klass.teacherId === userId);
-  const isEnrolledStudent = role === "STUDENT" && klass.course.enrollments.length > 0;
+  const isEnrolledStudent = role === "STUDENT" && klass.course.enrollments.length > 0 && (klass.sessionType === "COURSE" || klass.assignedStudentIds.includes(userId));
 
   return {
     klass,

@@ -11,6 +11,7 @@ type ClassMediaValidationResult =
   | { ok: false; error: string };
 
 const YOUTUBE_HOSTS = new Set(["youtube.com", "www.youtube.com", "m.youtube.com"]);
+const PRIVACY_HOSTS = new Set(["youtube-nocookie.com", "www.youtube-nocookie.com"]);
 const YOUTU_BE_HOST = "youtu.be";
 const YOUTUBE_VIDEO_ID_PATTERN = /^[A-Za-z0-9_-]{11}$/;
 const GOOGLE_MEET_PATH_PATTERN = /^\/([a-z]{3}-[a-z]{4}-[a-z]{3})\/?$/;
@@ -23,7 +24,7 @@ export function isYouTubeUrl(rawUrl: string): boolean {
   const url = parseUrl(rawUrl);
   if (!url) return false;
   const host = url.hostname.toLowerCase();
-  return host === YOUTU_BE_HOST || YOUTUBE_HOSTS.has(host);
+  return host === YOUTU_BE_HOST || YOUTUBE_HOSTS.has(host) || PRIVACY_HOSTS.has(host);
 }
 
 export function extractYouTubeVideoId(rawUrl: string): string | null {
@@ -36,11 +37,11 @@ export function extractYouTubeVideoId(rawUrl: string): string | null {
   if (host === YOUTU_BE_HOST) {
     const pathParts = pathSegments(url);
     candidate = pathParts.length === 1 ? pathParts[0] : null;
-  } else if (YOUTUBE_HOSTS.has(host)) {
+  } else if (YOUTUBE_HOSTS.has(host) || PRIVACY_HOSTS.has(host)) {
     const pathParts = pathSegments(url);
-    if (url.pathname === "/watch") {
+    if (YOUTUBE_HOSTS.has(host) && url.pathname === "/watch" && url.searchParams.getAll("v").length === 1) {
       candidate = url.searchParams.get("v");
-    } else if (pathParts[0] === "live" && pathParts.length === 2) {
+    } else if ((YOUTUBE_HOSTS.has(host) && ["live", "shorts", "embed"].includes(pathParts[0]) || PRIVACY_HOSTS.has(host) && pathParts[0] === "embed") && pathParts.length === 2) {
       candidate = pathParts[1] ?? null;
     }
   }
@@ -126,7 +127,7 @@ export function getStoredClassMediaError(media: {
 
 function parseHttpsUrl(rawUrl: string): URL | null {
   const url = parseUrl(rawUrl);
-  return url?.protocol === "https:" ? url : null;
+  return url?.protocol === "https:" && !url.username && !url.password && !url.port ? url : null;
 }
 
 function parseUrl(rawUrl: string): URL | null {
