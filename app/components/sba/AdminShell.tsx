@@ -6,7 +6,7 @@ import { BarChart3, Bell, BookOpen, CalendarDays, CalendarRange, ClipboardList, 
 import { useCallback, useEffect, useRef, useState } from "react";
 
 const groups = [
-  { title: "Workspace", links: [["Overview", "/admin", LayoutDashboard]] },
+  { title: "Workspace", links: [["Overview", "/admin", LayoutDashboard], ["Exports", "/admin/exports", FileSpreadsheet]] },
   { title: "People management", links: [["Students & admissions", "/admin/students", GraduationCap], ["Teachers & staff", "/admin/teachers", Users], ["Families", "/admin/families", House], ["Imports & bulk operations", "/admin/imports", FileSpreadsheet]] },
   { title: "Academy", links: [["Education centre", "/admin/centre", School], ["Courses & classes", "/education", BookOpen], ["Calendar", "/calendar", CalendarDays], ["Online attendance", "/admin/attendance", CalendarRange]] },
   { title: "Stewardship", links: [["Fees & collection", "/admin/centre?tab=fees", WalletCards], ["Finance & salaries", "/admin/finance", WalletCards], ["Community assistance", "/admin/assistance", HandHeart]] },
@@ -18,6 +18,7 @@ type Result = { id: string; label: string; detail: string; kind: string; href: s
 const titleByPath: Record<string, string> = {
   "/admin": "Overview", "/admin/centre": "Education centre", "/admin/students": "Students & admissions",
   "/admin/imports": "Imports & bulk operations",
+  "/admin/exports": "Exports",
   "/admin/teachers": "Teachers & staff", "/admin/families": "Families", "/admin/attendance": "Online attendance",
   "/admin/assistance": "Community assistance", "/admin/finance": "Fees & finance", "/admin/analytics": "Analytics",
   "/admin/notifications": "Notifications", "/education": "Academy", "/calendar": "Calendar",

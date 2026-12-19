@@ -21,6 +21,9 @@
     "test:meet-browser": "node tests/meet.browser.mjs",
     "test:centre": "tsx tests/centre.integration.ts",
     "test:centre-browser": "node tests/centre.browser.mjs",
+    "test:finance": "node --import tsx --test tests/finance-data.test.mjs",
+    "test:finance-salary-browser": "node tests/finance-salary.browser.mjs",
+    "test:admin-export-browser": "node tests/admin-exports.browser.mjs",
     "test:admin-import-workbook": "node --import tsx --test tests/admin-import-workbook.test.mjs"
   },
   "dependencies": {

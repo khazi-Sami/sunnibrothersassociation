@@ -46,6 +46,8 @@ jobs:
           npm run test:release-cleanup
           npm run test:admin-crud
           npm run test:admin-import-workbook
+          npm run test:finance
+          node --import tsx --test tests/admin-exports.test.mjs tests/admin-exports.integration.ts
           node --test tests/education-lifecycle.test.mjs
           node tests/preview-database-guard.test.cjs
           npx tsx tests/centre.integration.ts
@@ -62,6 +64,8 @@ jobs:
       - run: node tests/meet.integration.mjs
       - run: node tests/meet.browser.mjs
       - run: node tests/centre.browser.mjs
+      - run: npm run test:admin-export-browser
+      - run: npm run test:finance-salary-browser
       - run: node --import tsx tests/admin-imports.integration.mjs
       - name: Print isolated app diagnostics on failure
         if: failure()
