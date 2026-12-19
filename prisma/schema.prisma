@@ -246,6 +246,8 @@ model TeacherSalaryPayment {
   createdById String
   teacher User @relation("TeacherSalary", fields: [teacherId], references: [id], onDelete: Cascade)
   createdBy User @relation("SalaryCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  disbursements TeacherSalaryDisbursement[]
+  reconciliations TeacherSalaryReconciliation[]
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   @@unique([teacherId, month, year])
@@ -268,9 +270,64 @@ model FinanceTransaction {
   relatedTeacher User? @relation("TransactionTeacher", fields: [relatedTeacherId], references: [id], onDelete: SetNull)
   relatedStudent User? @relation("TransactionStudent", fields: [relatedStudentId], references: [id], onDelete: SetNull)
   createdBy User @relation("TransactionCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  correctionOfId String?
+  correctionReason String?
+  correctionOf FinanceTransaction? @relation("FinanceTransactionCorrections", fields: [correctionOfId], references: [id], onDelete: Restrict)
+  corrections FinanceTransaction[] @relation("FinanceTransactionCorrections")
+  salaryDisbursement TeacherSalaryDisbursement? @relation("SalaryDisbursementLedger")
+  salaryReversal TeacherSalaryReversal? @relation("SalaryReversalLedger")
+  salaryReconciliations TeacherSalaryReconciliation[] @relation("SalaryReconciliationLedger")
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   @@index([type, transactionDate])
+  @@index([correctionOfId])
+}
+
+model TeacherSalaryDisbursement {
+  id String @id @default(cuid())
+  salaryId String
+  requestKey String @unique
+  amount Int
+  account String
+  paidOn DateTime @db.Date
+  reference String?
+  ledgerTransactionId String @unique
+  createdById String
+  createdAt DateTime @default(now())
+  salary TeacherSalaryPayment @relation(fields: [salaryId], references: [id], onDelete: Restrict)
+  ledgerTransaction FinanceTransaction @relation("SalaryDisbursementLedger", fields: [ledgerTransactionId], references: [id], onDelete: Restrict)
+  reversal TeacherSalaryReversal?
+
+  @@index([salaryId, paidOn])
+}
+
+model TeacherSalaryReconciliation {
+  id String @id @default(cuid())
+  salaryId String
+  amount Int
+  ledgerTransactionId String?
+  requestKey String @unique
+  note String
+  actorId String
+  createdAt DateTime @default(now())
+  salary TeacherSalaryPayment @relation(fields: [salaryId], references: [id], onDelete: Restrict)
+  ledgerTransaction FinanceTransaction? @relation("SalaryReconciliationLedger", fields: [ledgerTransactionId], references: [id], onDelete: Restrict)
+
+  @@index([salaryId, createdAt])
+  @@index([ledgerTransactionId])
+}
+
+model TeacherSalaryReversal {
+  id String @id @default(cuid())
+  disbursementId String @unique
+  requestKey String @unique
+  ledgerTransactionId String @unique
+  reason String
+  reversedOn DateTime @db.Date
+  actorId String
+  createdAt DateTime @default(now())
+  disbursement TeacherSalaryDisbursement @relation(fields: [disbursementId], references: [id], onDelete: Restrict)
+  ledgerTransaction FinanceTransaction @relation("SalaryReversalLedger", fields: [ledgerTransactionId], references: [id], onDelete: Restrict)
 }
 
 enum TeacherStatus {
