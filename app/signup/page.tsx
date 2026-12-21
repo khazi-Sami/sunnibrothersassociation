@@ -56,6 +56,7 @@ export default function SignupPage() {
                 Login
               </Link>
             </p>
+            <p style={footerTextStyle}>Read our <Link href="/privacy" style={linkStyle}>privacy page</Link> and <Link href="/terms" style={linkStyle}>terms of use</Link>.</p>
           </article>
 
 

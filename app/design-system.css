@@ -142,6 +142,8 @@ button:disabled, [aria-disabled="true"] { cursor: not-allowed; }
 .site-footer p, .site-footer__links a { color: #d6e0d9; }
 .site-footer__links a:hover { color: white; }
 .site-footer__bottom { color: #b8c9be; }
+.site-footer__bottom a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.site-footer__bottom a:hover { color: #fffdf7; }
 .site-footer__cta { border-color: rgba(234, 217, 166, 0.25); background: rgba(255, 255, 255, 0.04); }
 
 .site-btn-primary, .site-btn-secondary, .site-btn-ghost,
