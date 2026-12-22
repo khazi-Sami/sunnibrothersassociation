@@ -5,11 +5,13 @@
 **Branch reviewed:** `main`  
 **Purpose:** Share this file with another ChatGPT/developer so they can understand what is complete, what was verified, what is incomplete, and what should be done next.
 
+> Historical handoff from August 2026. Its release and test status is not current. Online donation checkout has since been removed; the donation page now lists causes and states that online donations will be available soon.
+
 ## Executive summary
 
-The project is a working Next.js + Prisma education/community platform with a polished public UI, credentials authentication, role-aware education features, live-class links, recordings, attendance, class questions, Quran/Zakat/community pages, and a Razorpay checkout flow.
+The project is a Next.js + Prisma education/community platform with a public UI, credentials authentication, role-aware education features, live-class links, recordings, attendance, class questions, and Quran/Zakat/community pages.
 
-The public homepage builds and runs locally. The repository has also been wired to Graft, which creates a local code-context graph for future coding-agent work. The application is **not production-ready yet**: a real PostgreSQL environment has not been connected in this workspace, donation verification does not persist a donation record, local file uploads are not production-safe, automated coverage is narrow, and the current dependency audit reports unresolved production vulnerabilities.
+The public homepage built and ran locally at the time of this report. The repository was also wired to Graft for local code context. The release assessment below reflects the historical review date and must not be used as a current release decision.
 
 The best current classification is:
 
@@ -57,11 +59,9 @@ The best current classification is:
 - YouTube recordings plus locally uploaded video paths.
 - Teacher/admin ownership checks for course/class/recording operations.
 
-### Payments and community support
+### Community support
 
-- Razorpay order creation route in `app/api/razorpay/order/route.ts`.
-- Razorpay HMAC signature verification in `app/api/razorpay/verify/route.ts`.
-- Donation client flow that loads the Razorpay checkout script, creates an order, opens checkout, and verifies the response.
+- Donation categories are presented without online checkout.
 - Zakat calculator/presentation flow.
 
 ### Data layer
@@ -91,7 +91,7 @@ The following checks passed after the documentation/Graft integration:
 | Local homepage | Passed | `http://localhost:3001/` returned HTTP 200. |
 | Prisma migrations/seed against a real DB | Not verified | No PostgreSQL server/credentials were available in this workspace. |
 | Signup/login/education end-to-end flow | Not verified | Requires a configured PostgreSQL database and browser session. |
-| Razorpay live payment | Not verified | Requires test/live Razorpay credentials and a payment-provider test. |
+| Online donations | Unavailable | No checkout is offered. |
 
 ## Incomplete work and risks
 
@@ -123,17 +123,13 @@ Remaining work:
 - Prevent unbounded memory use from `file.arrayBuffer()`.
 - Add cleanup/orphan-file handling.
 
-#### 3. Finish the donation accounting path
+#### 3. Future online donations
 
-The Razorpay signature is checked, but `app/api/razorpay/verify/route.ts` contains an explicit comment that donation storage is still to be added. There is no donation/payment model or reconciliation webhook in the Prisma schema.
+Online donation checkout is unavailable. A future payment integration requires separate design and review. Existing centre fee and finance records are unrelated to the retired donation checkout.
 
 Remaining work:
 
-- Add a donation/payment table with order id, payment id, amount, donor metadata, currency, status, and timestamps.
-- Make verification idempotent and reject mismatched amount/currency/order ownership.
-- Add Razorpay webhook handling and signature verification for asynchronous status changes/refunds.
-- Add an admin/reporting view and export/audit trail.
-- Validate donor fields and cap/normalize amount input server-side.
+- Define the future donation accounting, reconciliation, receipts, and reporting requirements before adding a new payment gateway.
 
 #### 4. Resolve dependency security findings
 
@@ -161,7 +157,7 @@ Add tests for:
 - Enrollment and class lifecycle transitions.
 - Live-class attendance and question permissions.
 - Recording ownership and upload validation.
-- Razorpay order/verification success, replay, invalid signature, and failure paths.
+- Future donation payment success, replay, invalid signature, and failure paths if checkout is reintroduced.
 - A seeded staging smoke test in CI.
 
 #### 6. Add CI and release automation
@@ -207,7 +203,7 @@ Review every API route for consistent error handling and explicit authorization.
 2. Run migrations and seed staging/demo data; complete authenticated smoke tests.
 3. Fix dependency vulnerabilities and lock the upgraded versions.
 4. Implement durable recording storage and file validation.
-5. Add the donation model, idempotent verification, webhook, and admin reporting.
+5. Design any future online donation integration and its reconciliation separately.
 6. Add API authorization/integration tests and a GitHub Actions CI workflow.
 7. Decide teacher approval/account policy, add rate limits and observability.
 8. Only then deploy a beta and begin P2 product enhancements.

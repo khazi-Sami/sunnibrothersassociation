@@ -78,7 +78,7 @@ export default function HomeExperience() {
           <div className="site-grid-3">
             <Reveal className="site-card home-feature-card"><div className="home-feature-card__icon"><Play size={18} /></div><h3>Join a live class</h3><p className="site-copy">See upcoming and active lessons, then enter when your teacher opens the room.</p><Link href="/education" className="home-feature-card__link">See education <ArrowUpRight size={15} /></Link></Reveal>
             <Reveal className="site-card home-feature-card" delay={0.06}><div className="home-feature-card__icon"><Landmark size={18} /></div><h3>Make space for Quran</h3><p className="site-copy">A distraction-free reading flow with surah search and generous Arabic typography.</p><Link href="/quran" className="home-feature-card__link">Open Quran <ArrowUpRight size={15} /></Link></Reveal>
-            <Reveal className="site-card home-feature-card" delay={0.12}><div className="home-feature-card__icon"><HeartHandshake size={18} /></div><h3>Give with purpose</h3><p className="site-copy">Choose a cause and support community work through a dignified, secure checkout.</p><Link href="/donation" className="home-feature-card__link">Support the work <ArrowUpRight size={15} /></Link></Reveal>
+            <Reveal className="site-card home-feature-card" delay={0.12}><div className="home-feature-card__icon"><HeartHandshake size={18} /></div><h3>Give with purpose</h3><p className="site-copy">Explore the education and community causes we support. Online donations will be available soon.</p><Link href="/donation" className="home-feature-card__link">Explore our causes <ArrowUpRight size={15} /></Link></Reveal>
           </div>
         </section>
 

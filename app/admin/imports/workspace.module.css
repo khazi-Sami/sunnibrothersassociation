@@ -1,0 +1,67 @@
+.page { min-width: 0; }
+.jump { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 4px 0 20px; }
+.jump a { display: inline-flex; min-height: 44px; align-items: center; padding: 0 var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--surface); color: var(--brand-strong); font-weight: 700; text-decoration: none; }
+.panel { display: grid; gap: var(--space-4); min-width: 0; margin-block: var(--space-4); padding: clamp(18px, 2.5vw, 28px); border: 1px solid var(--line); border-radius: var(--radius-panel); background: var(--surface); box-shadow: var(--shadow-soft); scroll-margin-top: 96px; }
+.panelHead { display: flex; justify-content: space-between; align-items: start; gap: var(--space-4); }
+.panelHead h2 { margin-top: var(--space-2); font-size: clamp(1.4rem, 2vw, 1.9rem); }
+.panelHead p { max-width: 70ch; margin-top: var(--space-2); color: var(--text-muted); line-height: 1.55; }
+.panelHead > svg { flex: 0 0 auto; color: var(--brand); }
+.callout, .note, .warning, .notice, .error { display: flex; align-items: start; gap: var(--space-3); padding: var(--space-3) var(--space-4); border-radius: var(--radius-control); line-height: 1.5; }
+.callout { border: 1px solid #d7e3d9; background: var(--brand-wash); color: var(--ink); }
+.callout svg { flex: 0 0 auto; color: var(--brand-strong); }
+.note { margin: 0; border-inline-start: 3px solid var(--gold); background: #fbf7eb; color: var(--gold-ink); }
+.warning { align-items: center; margin: 0; border: 1px solid #ecd9a8; background: #fff8e6; color: #604a1e; }
+.error { border: 1px solid #e9c4c1; background: #fdf0ef; color: var(--sba-danger); }
+.notice { border: 1px solid #d6e5d9; background: #edf7ef; color: var(--brand-strong); }
+.form { display: grid; gap: var(--space-3); }
+.form label, .yearControls label { display: grid; gap: var(--space-2); color: var(--ink); font-weight: 700; }
+.form select, .yearControls select, .scroll select { width: 100%; min-height: 44px; padding: 0 var(--space-3); border: 1px solid var(--line-strong); border-radius: var(--radius-control); background: var(--surface-strong); color: var(--ink); font: inherit; }
+.fileLabel input { width: 100%; min-height: 48px; padding: 9px; border: 1px dashed var(--line-strong); border-radius: var(--radius-control); background: var(--surface-strong); }
+.description { margin: 0; color: var(--text-muted); line-height: 1.55; }
+.reference { border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--background); }
+.reference summary { display: flex; min-height: 44px; align-items: center; gap: var(--space-2); padding: 0 var(--space-3); color: var(--brand-strong); cursor: pointer; font-weight: 700; }
+.reference[open] summary svg { transform: rotate(180deg); }
+.reference div { display: grid; gap: var(--space-2); padding: 0 var(--space-3) var(--space-3); }
+.reference p { margin: 0; overflow-wrap: anywhere; color: var(--text-muted); font-size: .92rem; line-height: 1.5; }
+.formActions { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-3); }
+.formActions a, .formActions button, .panel > button { display: inline-flex; min-height: 44px; align-items: center; justify-content: center; gap: var(--space-2); }
+.formActions button { min-width: 220px; }
+.panel > button { justify-self: start; padding-inline: var(--space-4); }
+.scroll { max-width: 100%; overflow: auto; border: 1px solid var(--line); border-radius: 14px; background: var(--surface-strong); overscroll-behavior-inline: contain; }
+.scroll table { width: 100%; border-collapse: collapse; text-align: start; }
+.scroll th, .scroll td { min-width: 105px; padding: 12px 14px; border-bottom: 1px solid var(--line); vertical-align: top; line-height: 1.45; }
+.scroll th { position: sticky; top: 0; z-index: 1; background: var(--brand-soft); color: var(--brand-strong); font-size: .82rem; text-align: start; }
+.scroll td { overflow-wrap: anywhere; font-size: .92rem; }
+.scroll tr:last-child td { border-bottom: 0; }
+.scroll td small { display: block; margin-top: 4px; color: var(--text-muted); }
+.errorList { display: grid; gap: var(--space-3); }
+.errorList h3 { display: flex; align-items: center; gap: var(--space-2); margin: 0; color: var(--sba-danger); font-size: 1rem; }
+.errorList p { margin: 0; color: var(--text-muted); }
+.errorList > a { display: inline-flex; width: fit-content; min-height: 44px; align-items: center; gap: var(--space-2); }
+.badgeOk, .badgeWarn { display: inline-flex; width: fit-content; align-items: center; min-height: 28px; padding: 3px 10px; border-radius: 999px; font-size: .83rem; font-weight: 800; white-space: nowrap; }
+.badgeOk { color: #155536; background: #e3f3e7; }
+.badgeWarn { color: #72541b; background: #fff3d8; }
+.yearControls { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)) auto; align-items: end; gap: var(--space-3); }
+.yearControls button { min-height: 44px; white-space: nowrap; }
+.rollStats { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.rollStats span { padding: 7px 10px; border-radius: 999px; background: var(--brand-soft); color: var(--brand-strong); font-size: .88rem; text-transform: capitalize; }
+.empty { margin: 0; padding: var(--space-4); color: var(--text-muted); text-align: center; }
+.backdrop { position: fixed; inset: 0; z-index: 120; display: grid; place-items: center; padding: 18px; background: rgb(21 45 35 / 52%); }
+.dialog { width: min(560px, 100%); max-height: calc(100dvh - 36px); overflow: auto; padding: clamp(20px, 4vw, 30px); border: 1px solid var(--line); border-radius: var(--radius-panel); background: var(--surface-strong); box-shadow: var(--shadow-strong); }
+.dialog h2 { margin-top: var(--space-2); font-size: clamp(1.4rem, 3vw, 1.85rem); }
+.dialog p { margin-top: var(--space-3); color: var(--text-muted); line-height: 1.6; }
+.dialogActions { display: flex; justify-content: end; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-5); }
+.dialogActions button { min-height: 44px; padding-inline: var(--space-4); }
+@media (max-width: 760px) {
+  .yearControls { grid-template-columns: 1fr; }
+  .yearControls button { width: 100%; }
+  .formActions { display: grid; grid-template-columns: 1fr; }
+  .formActions a, .formActions button { width: 100%; }
+}
+@media (max-width: 560px) {
+  .panel { padding: var(--space-4); }
+  .scroll th, .scroll td { min-width: 120px; padding: 10px; }
+  .dialogActions { flex-direction: column-reverse; }
+  .dialogActions button { width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) { .reference[open] summary svg { transform: none; } }

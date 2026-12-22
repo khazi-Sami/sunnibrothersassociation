@@ -1,0 +1,85 @@
+"use client";
+
+import Link from "next/link";
+import { ArrowRight, Eye, EyeOff } from "lucide-react";
+import { signIn } from "next-auth/react";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+
+export default function AcademyLogin({ portal }: { portal: "student" | "teacher" }) {
+  const router = useRouter();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setLoading(true);
+    try {
+      const res = await signIn("credentials", { email, password, redirect: false });
+      if (!res || res.error) { setError("Invalid email or password"); return; }
+      router.push("/dashboard");
+      router.refresh();
+    } catch { setError("Unable to connect. Please try again."); }
+    finally { setLoading(false); }
+  }
+
+  return (
+    <main style={pageStyle} className="auth-page">
+      <section style={shellStyle} className="auth-shell-unified">
+        <div className="auth-grid" style={gridStyle}>
+
+          <article style={formCardStyle} className="auth-form-card">
+            <div style={eyebrowStyle}>{portal === "teacher" ? "Teacher login" : "Student login"}</div>
+            <h1 style={titleStyle}>Welcome back.</h1>
+            <p style={subtitleStyle}>Pick up your classes, Quran reading, and community work where you left off.</p>
+
+            <form onSubmit={handleSubmit} style={{ display: "grid", gap: 14, marginTop: 28 }}>
+              <label className="auth-field-label" htmlFor="login-email">Email address</label>
+              <input id="login-email" autoComplete="email" required placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} style={inputStyle} />
+              <label className="auth-field-label" htmlFor="login-password">Password</label>
+              <div className="auth-password-wrap">
+                <input id="login-password" autoComplete="current-password" required type={showPassword ? "text" : "password"} placeholder="Your password" value={password} onChange={(e) => setPassword(e.target.value)} style={inputStyle} />
+                <button type="button" className="auth-password-toggle" aria-label={showPassword ? "Hide password" : "Show password"} onClick={() => setShowPassword((value) => !value)}>{showPassword ? <EyeOff size={17} /> : <Eye size={17} />}</button>
+              </div>
+              <button type="submit" disabled={loading} style={primaryButton}>{loading ? "Logging in..." : <>Continue <ArrowRight size={17} /></>}</button>
+            </form>
+
+            {error ? <div role="alert" style={errorStyle}>{error}</div> : null}
+            <p style={footerTextStyle}><Link href="/forgot-password" style={linkStyle}>Forgot password?</Link></p>
+
+            <p style={footerTextStyle}><a href={portal === "teacher" ? "/login" : "/teacher/login"} style={linkStyle}>{portal === "teacher" ? "Student login" : "Teacher login"}</a></p>
+            <p style={footerTextStyle}>
+              New here?{" "}
+              <Link href="/signup" style={linkStyle}>
+                Create an account
+              </Link>
+            </p>
+          </article>
+        </div>
+      </section>
+
+      <style>{`
+        @media (min-width: 980px) {
+          .auth-grid { max-width: 620px; margin: 0 auto; }
+        }
+      `}</style>
+    </main>
+  );
+}
+
+const pageStyle: React.CSSProperties = { minHeight: "100vh", padding: "24px 16px 84px", background: "linear-gradient(180deg, #f5f7f4 0%, #eef2ef 100%)" };
+const shellStyle: React.CSSProperties = { maxWidth: 1280, margin: "0 auto" };
+const gridStyle: React.CSSProperties = { display: "grid", gap: 24, alignItems: "stretch" };
+const formCardStyle: React.CSSProperties = { borderRadius: 36, padding: "44px 34px", background: "rgba(255,255,255,0.86)", border: "1px solid rgba(20,42,31,0.08)", boxShadow: "0 18px 50px rgba(20,40,30,0.06)", alignSelf: "center" };
+const eyebrowStyle: React.CSSProperties = { display: "inline-flex", padding: "8px 14px", borderRadius: 999, background: "rgba(26,96,69,0.08)", color: "#1a6045", fontSize: 12, fontWeight: 800, letterSpacing: "0.14em", textTransform: "uppercase" };
+const titleStyle: React.CSSProperties = { margin: "18px 0 0", fontSize: "clamp(2.6rem, 6vw, 4.6rem)", lineHeight: 0.98, color: "#142a1f", letterSpacing: "-0.05em", fontFamily: "var(--font-playfair), Georgia, serif" };
+const subtitleStyle: React.CSSProperties = { margin: "18px 0 0", color: "#566860", fontSize: 18, lineHeight: 1.75 };
+const inputStyle: React.CSSProperties = { padding: "15px 16px", borderRadius: 18, border: "1px solid rgba(20,42,31,0.10)", background: "rgba(255,255,255,0.92)", fontSize: 16 };
+const primaryButton: React.CSSProperties = { border: "none", cursor: "pointer", textDecoration: "none", background: "linear-gradient(180deg, #174d37, #123b2c)", color: "white", borderRadius: 999, padding: "15px 20px", fontWeight: 800, fontSize: 16, marginTop: 4 };
+const errorStyle: React.CSSProperties = { marginTop: 18, color: "#b42318", background: "rgba(244,67,54,0.08)", border: "1px solid rgba(244,67,54,0.16)", borderRadius: 16, padding: "12px 14px" };
+const footerTextStyle: React.CSSProperties = { marginTop: 20, color: "#566860", fontSize: 15 };
+const linkStyle: React.CSSProperties = { color: "#174d37", fontWeight: 800, textDecoration: "none" };

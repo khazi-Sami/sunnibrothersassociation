@@ -60,8 +60,11 @@ test("extracts supported YouTube short and live URLs", () => {
 
 test("rejects unsafe or unsupported YouTube shapes", () => {
   assert.equal(extractYouTubeVideoId(`http://youtube.com/watch?v=${VIDEO_ID}`), null);
-  assert.equal(extractYouTubeVideoId(`https://www.youtube.com/embed/${VIDEO_ID}`), null);
-  assert.equal(extractYouTubeVideoId(`https://www.youtube.com/shorts/${VIDEO_ID}`), null);
+  assert.equal(extractYouTubeVideoId(`https://www.youtube.com/embed/${VIDEO_ID}`), VIDEO_ID);
+  assert.equal(extractYouTubeVideoId(`https://www.youtube-nocookie.com/embed/${VIDEO_ID}?si=abc`), VIDEO_ID);
+  assert.equal(extractYouTubeVideoId(`https://www.youtube.com/shorts/${VIDEO_ID}`), VIDEO_ID);
+  assert.equal(extractYouTubeVideoId(`https://user@youtube.com/watch?v=${VIDEO_ID}`), null);
+  assert.equal(extractYouTubeVideoId(`https://youtube.com/watch?v=${VIDEO_ID}&v=abcdefghijk`), null);
   assert.equal(extractYouTubeVideoId(`https://youtu.be/${VIDEO_ID}/extra`), null);
   assert.equal(extractYouTubeVideoId(`https://youtube.com/live/${VIDEO_ID}/extra`), null);
   assert.equal(extractYouTubeVideoId("https://youtube.com/watch?v=too-short"), null);

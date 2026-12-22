@@ -15,7 +15,7 @@ Browser
           ├── NextAuth credentials session (lib/auth.ts)
           ├── Prisma Client + pg adapter (lib/prisma.ts)
           │       └── PostgreSQL (prisma/schema.prisma)
-          └── External services: YouTube/Google Meet links and Razorpay
+          └── External services: YouTube and Google Meet links
 ```
 
 There is no separate backend service. Page rendering, API handlers, authorization, and database access ship from the Next.js process. `scripts/dev-start.js` starts `next dev --webpack` on macOS/Linux; its legacy Windows synchronization branch is only used when `LEGACY_WINDOWS_SYNC=1`.
@@ -26,7 +26,7 @@ There is no separate backend service. Page rendering, API handlers, authorizatio
 | --- | --- |
 | `app/page.tsx` and route folders | Public pages and authenticated education views |
 | `app/components/` | Shared UI such as the navigation bar |
-| `app/api/` | HTTP API route handlers for auth, education, and payments |
+| `app/api/` | HTTP API route handlers for auth, education, and centre management |
 | `app/providers.tsx` | Client-side session/provider boundary |
 | `lib/auth.ts` | Credentials authorization and JWT/session role claims |
 | `lib/prisma.ts` | One Prisma Client backed by a pooled PostgreSQL connection |
@@ -66,12 +66,12 @@ Important API groups:
 
 - Quran pages use client-side data loading and presentation helpers in `app/quran/`.
 - Zakat pages calculate and present zakat guidance in `app/zakat/`.
-- Donation pages load Razorpay on the client; server routes create and verify orders using `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET`.
+- The donation page lists community causes and states that online donations will be available soon. It has no checkout route.
 - About, activities, career, and public landing pages are primarily presentation routes.
 
 ## Local setup
 
-Requirements: Node.js 20+, npm, and PostgreSQL.
+Requirements: Node.js 22, npm, and PostgreSQL.
 
 ```bash
 cd ~/Desktop/sunnibrothersassociation
@@ -115,6 +115,6 @@ After substantial code changes, rebuild the graph. Teammates clone the repositor
 
 ## Deployment and operational boundaries
 
-The app needs a reachable PostgreSQL database and all required environment variables at runtime. Database migrations should run before a new application version receives traffic. Uploaded recordings require a storage strategy appropriate for the deployment; the current API accepts file uploads but does not define a cloud storage adapter. Live classes embed provider URLs; the application does not host video or create meeting-provider sessions.
+The app needs a reachable PostgreSQL database and all required environment variables at runtime. Database migrations should run before a new application version receives traffic. Internal recording uploads are disabled; recorded lessons use authorized YouTube URLs. The application does not host video. It can create Google Meet spaces when the separate OAuth integration is configured and enabled; manual Meet links remain supported.
 
-Do not commit `.env*`, database credentials, Razorpay secrets, or generated `graft/` output. Keep authorization checks in route handlers even when a page also hides controls, because client UI is not a security boundary.
+Do not commit `.env*`, database credentials, OAuth secrets, or generated `graft/` output. Keep authorization checks in route handlers even when a page also hides controls, because client UI is not a security boundary.

@@ -1,11 +1,11 @@
+import YouTubePlayer from "@/app/components/YouTubePlayer";
+import ClassStatusRefresh from "./ClassStatusRefresh";
 import type { CSSProperties } from "react";
 import Link from "next/link";
-import { getServerSession } from "next-auth";
 import { notFound, redirect } from "next/navigation";
-import { authOptions } from "@/lib/auth";
-import { autoExpireClassIfNeeded } from "@/lib/education/liveClasses";
 import { getStoredClassMediaError } from "@/lib/education/videoLinks";
 import { getPrisma } from "@/lib/prisma";
+import { getCurrentDatabaseUser, canTeach } from "@/lib/databaseAuth";
 import ClassQuestionsPanel, { type ClassQuestionItem } from "./ClassQuestionsPanel";
 import LiveClassActions from "./LiveClassActions";
 
@@ -17,15 +17,11 @@ const classTypeLabel = {
 } as const;
 
 export default async function StudentLiveClassPage({ params }: PageProps) {
-  const session = await getServerSession(authOptions);
-  if (!session) {
-    redirect("/login");
-  }
-
+  const currentUser = await getCurrentDatabaseUser();
+  if (!currentUser) redirect("/login");
   const { id } = await params;
   const prisma = getPrisma();
 
-  await autoExpireClassIfNeeded(id);
 
   const klass = await prisma.class.findUnique({
     where: { id },
@@ -36,7 +32,7 @@ export default async function StudentLiveClassPage({ params }: PageProps) {
           id: true,
           title: true,
           enrollments: {
-            where: { studentId: session.user.id },
+            where: { studentId: currentUser.id },
             select: { id: true },
           },
         },
@@ -57,21 +53,21 @@ export default async function StudentLiveClassPage({ params }: PageProps) {
     notFound();
   }
 
-  const isAdmin = session.user.role === "ADMIN";
-  const isAssignedTeacher = klass.teacherId === session.user.id;
-  const isEnrolledStudent = session.user.role === "STUDENT" && klass.course.enrollments.length > 0;
+  const isAdmin = currentUser.role === "ADMIN";
+  const isAssignedTeacher = currentUser.role === "TEACHER" && canTeach(currentUser) && klass.teacherId === currentUser.id;
+  const isEnrolledStudent = currentUser.role === "STUDENT" && klass.course.enrollments.length > 0 && (klass.sessionType === "COURSE" || klass.assignedStudentIds.includes(currentUser.id));
   const canAccessClass = isAdmin || isAssignedTeacher || isEnrolledStudent;
 
   if (!canAccessClass) {
     return <AccessDenied />;
   }
 
-  if (isEnrolledStudent) {
+  if (isEnrolledStudent && klass.status === "LIVE" && klass.classType === "YOUTUBE_LIVE") {
     const now = new Date();
     await prisma.classAttendance.upsert({
-      where: { classId_studentId: { classId: klass.id, studentId: session.user.id } },
+      where: { classId_studentId: { classId: klass.id, studentId: currentUser.id } },
       update: { lastSeenAt: now, leftAt: null },
-      create: { classId: klass.id, studentId: session.user.id, lastSeenAt: now },
+      create: { classId: klass.id, studentId: currentUser.id, lastSeenAt: now },
     });
   }
 
@@ -79,11 +75,13 @@ export default async function StudentLiveClassPage({ params }: PageProps) {
   const teacherName = klass.teacher.name || klass.teacher.email;
   const type = classTypeLabel[klass.classType];
   const canManageQuestions = isAdmin || isAssignedTeacher;
-  const mediaError = getStoredClassMediaError({
+  const awaitingAutomaticMeet = klass.status === "SCHEDULED" && klass.classType === "GOOGLE_MEET" && !klass.googleMeetUrl;
+  const storedMediaError = getStoredClassMediaError({
     classType: klass.classType,
     youtubeVideoId: klass.youtubeVideoId,
     googleMeetUrl: klass.googleMeetUrl,
   });
+  const mediaError = awaitingAutomaticMeet ? null : storedMediaError;
   const initialQuestions: ClassQuestionItem[] = klass.questions.map((question) => ({
     id: question.id,
     question: question.question,
@@ -96,6 +94,7 @@ export default async function StudentLiveClassPage({ params }: PageProps) {
   return (
     <main style={pageStyle} className="interior-page education-detail-page">
       <section style={shellStyle} className="interior-shell education-detail-shell">
+        <ClassStatusRefresh classId={klass.id} status={klass.status} />
         <div style={topBarStyle}>
           <Link href="/education" style={secondaryButtonStyle}>Back to Education</Link>
           <span style={chipStyle}>{type.title}</span>
@@ -106,17 +105,23 @@ export default async function StudentLiveClassPage({ params }: PageProps) {
           <h1 style={titleStyle}>{klass.title}</h1>
           <p style={metaStyle}>Teacher: {teacherName}</p>
           <p style={metaStyle}>Course: {klass.course.title}</p>
+          <p style={metaStyle}>{klass.subject || "General"} · {klass.sessionType.replaceAll("_", " ")} · {klass.durationMinutes} minutes</p>
           {renderStatusSummary(klass.status, klass.scheduledAt)}
         </section>
 
         {canManageQuestions ? (
           <LiveClassActions
             classId={klass.id}
+            classType={klass.classType}
             status={klass.status}
             startDisabledReason={klass.status === "SCHEDULED" ? mediaError : null}
+            googleSpaceName={klass.googleSpaceName}
+            googleConferenceEndedAt={klass.googleConferenceEndedAt}
           />
         ) : null}
 
+        <div className="classroom-workspace">
+        <div className="classroom-media">
         {mediaError && (klass.status === "SCHEDULED" || klass.status === "LIVE") ? (
           <section style={noticeStyle}>
             <h2 style={noticeTitleStyle}>Live link needs attention.</h2>
@@ -136,21 +141,10 @@ export default async function StudentLiveClassPage({ params }: PageProps) {
           <section style={panelStyle} className="interior-panel">
             <div style={liveRowStyle}>
               <LiveBadge />
-              <span style={mutedStyle}>Watch live class</span>
+              <span style={mutedStyle}>Watch class. The YouTube broadcast is managed separately.</span>
             </div>
             {klass.youtubeVideoId ? (
-              <>
-                {/* Unlisted YouTube URLs can be shared outside this app. This page verifies sunnibrothers.com auth/enrollment before rendering, but it is not DRM for the underlying YouTube video. */}
-                <div style={playerWrapStyle}>
-                  <iframe
-                    src={`https://www.youtube.com/embed/${encodeURIComponent(klass.youtubeVideoId)}?autoplay=1&rel=0`}
-                    title={klass.title}
-                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                    allowFullScreen
-                    style={iframeStyle}
-                  />
-                </div>
-              </>
+              <YouTubePlayer videoId={klass.youtubeVideoId} title={klass.title} />
             ) : (
               <p style={errorTextStyle}>This YouTube class is missing a valid video ID.</p>
             )}
@@ -164,11 +158,9 @@ export default async function StudentLiveClassPage({ params }: PageProps) {
               <span style={mutedStyle}>This class is conducted through Google Meet.</span>
             </div>
             <h2 style={sectionHeadingStyle}>Interactive Live Class</h2>
-            <p style={mutedStyle}>Open the meeting in a new tab to join the class.</p>
-            {klass.googleMeetUrl ? (
-              <a href={klass.googleMeetUrl} target="_blank" rel="noopener noreferrer" style={primaryButtonStyle}>
-                Join Google Meet
-              </a>
+            <p style={mutedStyle}>SBA classroom status and Google conference status are separate. Google controls guest admission.</p>
+            {klass.googleConferenceEndedAt ? <p style={errorTextStyle}>The teacher ended the Google Meet conference.</p> : klass.googleMeetUrl ? (
+              <form action={`/api/education/classes/${klass.id}/join`} method="POST" target="_blank" rel="noopener"><button type="submit" style={primaryButtonStyle}>Join Meeting</button></form>
             ) : (
               <p style={errorTextStyle}>This Google Meet class is missing a valid Meet URL.</p>
             )}
@@ -178,6 +170,7 @@ export default async function StudentLiveClassPage({ params }: PageProps) {
           </section>
         ) : null}
 
+        </div>
         {klass.status === "LIVE" ? (
           <ClassQuestionsPanel
             classId={klass.id}
@@ -187,6 +180,7 @@ export default async function StudentLiveClassPage({ params }: PageProps) {
             isClassLive={klass.status === "LIVE"}
           />
         ) : null}
+        </div>
 
         {klass.status === "ENDED" ? (
           <section style={noticeStyle}>
@@ -230,7 +224,7 @@ function renderStatusSummary(status: string, scheduledAt: Date) {
     return (
       <div style={liveRowStyle}>
         <LiveBadge />
-        <span style={mutedStyle}>Live now</span>
+        <span style={mutedStyle}>SBA classroom open</span>
       </div>
     );
   }
@@ -248,7 +242,7 @@ function LiveBadge() {
 }
 
 function formatDateTime(value: Date): string {
-  return value.toLocaleString(undefined, { month: "long", day: "numeric", weekday: "long", hour: "numeric", minute: "2-digit" });
+  return value.toLocaleString("en-IN", { timeZone: "Asia/Kolkata", timeZoneName: "short", month: "long", day: "numeric", weekday: "long", hour: "numeric", minute: "2-digit" });
 }
 
 const pageStyle: CSSProperties = { minHeight: "100vh", padding: "24px 16px 84px", background: "linear-gradient(180deg, #f5f7f4 0%, #eef2ef 100%)" };
@@ -267,8 +261,6 @@ const chipStyle: CSSProperties = { borderRadius: 999, padding: "8px 11px", backg
 const liveRowStyle: CSSProperties = { display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", marginTop: 12 };
 const liveBadgeStyle: CSSProperties = { display: "inline-flex", alignItems: "center", gap: 7, borderRadius: 999, padding: "8px 11px", background: "rgba(185,28,28,0.09)", color: "#b91c1c", fontSize: 12, fontWeight: 900 };
 const liveDotStyle: CSSProperties = { width: 8, height: 8, borderRadius: 999, background: "#dc2626", display: "inline-block" };
-const playerWrapStyle: CSSProperties = { position: "relative", width: "100%", aspectRatio: "16 / 9", marginTop: 18, borderRadius: 18, overflow: "hidden", background: "#0f172a" };
-const iframeStyle: CSSProperties = { position: "absolute", inset: 0, width: "100%", height: "100%", border: 0 };
 const primaryButtonStyle: CSSProperties = { width: "fit-content", border: "none", cursor: "pointer", textDecoration: "none", background: "linear-gradient(180deg, #174d37, #123b2c)", color: "white", borderRadius: 999, padding: "13px 18px", fontWeight: 800, fontSize: 15, display: "inline-flex" };
 const secondaryButtonStyle: CSSProperties = { width: "fit-content", border: "1px solid rgba(20,42,31,0.14)", cursor: "pointer", textDecoration: "none", background: "rgba(255,255,255,0.9)", color: "#174d37", borderRadius: 999, padding: "12px 16px", fontWeight: 800, fontSize: 14 };
 const errorTextStyle: CSSProperties = { color: "#991b1b", background: "rgba(153,27,27,0.08)", borderRadius: 14, padding: "12px 14px", marginTop: 16 };

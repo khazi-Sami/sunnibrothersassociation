@@ -34,7 +34,7 @@ export default function SiteFooter() {
         <div className="site-footer__links"><div><strong>Explore</strong>{explore.map(([label, href]) => <Link key={href} href={href}>{label}</Link>)}</div><div><strong>Community</strong>{community.map(([label, href]) => <Link key={href} href={href}>{label}</Link>)}</div></div>
         <div className="site-footer__cta"><div className="site-section-label">A meaningful next step</div><p>Find a class, open a surah, or support the work.</p><Link href="/education" className="site-btn-primary">Explore education <ArrowUpRight size={16} /></Link></div>
       </div>
-      <div className="site-footer__bottom"><span>© {new Date().getFullYear()} Sunni Brothers Association</span><span>Built for faith, knowledge, and community.</span></div>
+      <div className="site-footer__bottom"><span>© {new Date().getFullYear()} Sunni Brothers Association</span><span><Link href="/privacy">Privacy</Link> · <Link href="/terms">Terms of use</Link></span></div>
     </footer>
   );
 }
