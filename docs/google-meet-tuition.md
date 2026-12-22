@@ -48,13 +48,15 @@ Google's current Meet API Node.js quickstart lists a Google Workspace account wi
 
 For a public production release, use a separate production Google Cloud project and OAuth client. The `meetings.space.created` scope is sensitive; submit Google's OAuth verification for public external users and verify the owned domain, app branding, privacy policy and production redirect URI. Do not switch the preview OAuth client to Production as a shortcut.
 
+Until that approval is verified, Production automatic Meet creation stays disabled. The server requires `GOOGLE_MEET_AUTOMATIC_ENABLED=1` in the Production environment before it will use Google OAuth or create a space there. Leave this variable unset while verification is pending. Teachers must provide a valid existing Meet URL for a new class; they can also edit a scheduled class to add one before starting it. Preview can continue testing its separate OAuth client.
+
 ## Attendance and Google data policy
 
 SBA keeps teacher-confirmed attendance and existing join-click evidence. Google Meet exposes participant and participant-session records, but its API documentation explicitly says the API is not intended for performance tracking or user evaluation and that Meet data should not be collected for that purpose. SBA therefore does not import participant sessions, calculate time-in-meeting, or infer attendance from Google identity. Anonymous and unmatched participation is never automatically classified. A teacher may review and correct SBA attendance through the existing attendance workflow.
 
 ## Environment and migration
 
-The schema change is additive in `20261216170000_google_meet_integration`. It adds encrypted connection records, durable operation state, external conference fields, and class-series metadata. Apply it only after verifying the Neon target is the isolated `sunnibrothers-preview` project and `preview` branch. Never use Production `DATABASE_URL` or `DIRECT_URL` to apply this migration. Migration is not performed by this integration's request handlers.
+The schema change is additive in `20261216170000_google_meet_integration`. It adds encrypted connection records, durable operation state, external conference fields, and class-series metadata. Apply it to Preview first. A Production migration requires positive verification of a separate Production database and explicit release authorization. Migration is not performed by this integration's request handlers.
 
 Automated mocked Google API tests run with:
 

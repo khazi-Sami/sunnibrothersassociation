@@ -3,7 +3,7 @@ import { getCurrentDatabaseUser, canTeach } from "@/lib/databaseAuth";
 import { getPrisma } from "@/lib/prisma";
 import { autoExpireClassIfNeeded } from "@/lib/education/liveClasses";
 import { getStoredClassMediaError } from "@/lib/education/videoLinks";
-import { createGoogleMeetSpace, GoogleMeetError, hashMeetOperationInput, prepareGoogleMeetOperation } from "@/lib/googleMeet";
+import { createGoogleMeetSpace, GoogleMeetError, googleOAuthConfigured, hashMeetOperationInput, prepareGoogleMeetOperation } from "@/lib/googleMeet";
 import { assignedToSession } from "@/lib/education/tuition";
 
 const requestKeyPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -62,6 +62,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   if (klass.status === "LIVE") return NextResponse.json({ class: klass, googleConferenceStarted: false });
 
   if (klass.classType === "GOOGLE_MEET" && !klass.googleMeetUrl) {
+    if (!googleOAuthConfigured()) return NextResponse.json({ error: "Automatic Google Meet creation is unavailable. Add a manual Meet link before starting this class." }, { status: 503 });
     const body = await req.json().catch(() => null) as { requestKey?: unknown } | null;
     if (req.headers.get("origin") !== new URL(req.url).origin || typeof body?.requestKey !== "string" || !requestKeyPattern.test(body.requestKey)) {
       return NextResponse.json({ error: "Invalid Google Meet start request" }, { status: 400 });

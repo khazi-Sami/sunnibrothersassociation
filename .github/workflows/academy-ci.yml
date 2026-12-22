@@ -40,6 +40,7 @@ jobs:
       - run: |
           npm run test:education
           npm run test:google-meet
+          node --import tsx --test tests/release-readiness.test.mjs
           npm run test:authorization
           npm run test:attendance
           npm run test:family-assistance
@@ -60,6 +61,7 @@ jobs:
           cat /tmp/academy-ci.log
           exit 1
       - run: node tests/student-approval.browser.mjs
+      - run: node tests/public-release.browser.mjs
       - run: node tests/account-recovery.integration.mjs
       - run: node tests/meet.integration.mjs
       - run: node tests/meet.browser.mjs

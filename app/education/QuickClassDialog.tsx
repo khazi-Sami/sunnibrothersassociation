@@ -28,7 +28,7 @@ export default function QuickClassDialog({ courses, onClose, onSaved }: {
   const [recurrenceEnd, setRecurrenceEnd] = useState("");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
-  const valid = !!(platform === "YOUTUBE_LIVE" ? extractYouTubeVideoId(url) : url ? normalizeGoogleMeetUrl(url) : mode === "later" || googleConnection?.connected);
+  const valid = !!(platform === "YOUTUBE_LIVE" ? extractYouTubeVideoId(url) : url ? normalizeGoogleMeetUrl(url) : googleConnection?.connected);
   useEffect(() => { dialog.current?.showModal(); }, []);
   useEffect(() => {
     if (!course || (session === "COURSE" && platform !== "GOOGLE_MEET")) return;
@@ -79,7 +79,7 @@ export default function QuickClassDialog({ courses, onClose, onSaved }: {
       <label>Class title<input name="title" required maxLength={160} placeholder="Enter class title" /></label>
       <label><span>{platform === "YOUTUBE_LIVE" ? "YouTube Live URL" : "Google Meet URL (optional when connected)"} {platform === "YOUTUBE_LIVE" && <a target="_blank" rel="noopener noreferrer" href="https://studio.youtube.com/">Open YouTube Studio ↗</a>}</span>
         <input required={platform === "YOUTUBE_LIVE" || !googleConnection?.connected} value={url} onChange={e => setUrl(e.target.value)} placeholder={platform === "YOUTUBE_LIVE" ? "Paste YouTube Live link" : "Paste an existing Meet link, or leave blank for automatic creation"} />
-        {platform === "GOOGLE_MEET" && <small>{googleConnection?.connected ? `Connected as ${googleConnection.googleEmail}. A new Meet space is created when this class starts.` : <><a href="/education/settings/google">Connect a Google account</a> for automatic links, or paste an existing Meet link.</>}</small>}
+        {platform === "GOOGLE_MEET" && <small>{googleConnection?.connected ? `Connected as ${googleConnection.googleEmail}. A new Meet space is created when this class starts.` : googleConnection?.configured ? <><a href="/education/settings/google">Connect a Google account</a> for automatic links, or paste an existing Meet link.</> : "Paste an existing Meet link. Automatic creation is unavailable in this environment."}</small>}
         {url && !valid && <small role="alert">Enter a valid {platform === "YOUTUBE_LIVE" ? "YouTube" : "Google Meet"} URL.</small>}
       </label>
       <label>Duration<select name="duration" value={duration} onChange={e => setDuration(Number(e.target.value))}>{[15,30,45,60,90,120].map(n => <option key={n} value={n}>{n} minutes</option>)}</select></label>

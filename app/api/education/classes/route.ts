@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { getCurrentDatabaseUser, canTeach } from "@/lib/databaseAuth";
 import { getPrisma } from "@/lib/prisma";
 import { parseClassMediaInput } from "@/lib/education/videoLinks";
-import { createGoogleMeetSpace, GoogleMeetError, hashMeetOperationInput, prepareGoogleMeetOperation } from "@/lib/googleMeet";
+import { createGoogleMeetSpace, GoogleMeetError, googleOAuthConfigured, hashMeetOperationInput, prepareGoogleMeetOperation } from "@/lib/googleMeet";
 
 export async function GET(req: Request) {
   const prisma = getPrisma();
@@ -116,6 +116,7 @@ export async function POST(req: Request) {
   const durationMinutes = Number(body.durationMinutes ?? 45);
   const classType = body.classType;
   const automaticMeet = classType === "GOOGLE_MEET" && !String(body.googleMeetUrl ?? "").trim();
+  if (automaticMeet && !googleOAuthConfigured()) return NextResponse.json({ error: "Automatic Google Meet creation is unavailable. Paste an existing Meet link." }, { status: 503 });
   const media = automaticMeet
     ? { ok: true as const, value: { classType: "GOOGLE_MEET" as const, youtubeVideoId: null, googleMeetUrl: null } }
     : parseClassMediaInput(classType, body.youtubeUrl, body.googleMeetUrl);

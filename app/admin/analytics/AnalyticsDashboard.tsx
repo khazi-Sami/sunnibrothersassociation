@@ -6,7 +6,6 @@ import {
   BarChart3,
   BookOpenText,
   CalendarRange,
-  CircleDollarSign,
   Clock3,
   GraduationCap,
   HeartHandshake,
@@ -21,7 +20,7 @@ import {
 export type AnalyticsDashboardData = {
   dbReady: boolean;
   rangeDays: number;
-  overview: { visitors: number; sessions: number; pageviews: number; returning: number; quran: number; education: number; donationStarts: number };
+  overview: { visitors: number; sessions: number; pageviews: number; returning: number; quran: number; education: number; donationViews: number };
   traffic: { label: string; views: number; sessions: number; visitors: number }[];
   pages: { label: string; value: number }[];
   sources: { label: string; value: number }[];
@@ -30,7 +29,6 @@ export type AnalyticsDashboardData = {
   surahs: { label: string; value: number }[];
   courses: { title: string; enrollments: number; classes: number; recordings: number }[];
   education: { scheduled: number; live: number; attendance: number; recordings: number; questions: number; enrollments: number };
-  donation: { viewed: number; selected: number; started: number; completed: number; failed: number };
 };
 
 const metricIcons = [Users, Clock3, BarChart3, BookOpenText, GraduationCap, HeartHandshake];
@@ -67,19 +65,12 @@ export default function AnalyticsDashboard({ data }: { data: AnalyticsDashboardD
     { label: "Public pageviews", value: data.overview.pageviews, detail: "Internal routes excluded" },
     { label: "Quran engagement", value: data.overview.quran, detail: "Aggregate reader opens" },
     { label: "Education engagement", value: data.overview.education, detail: "Learning area opens" },
-    { label: "Checkout starts", value: data.overview.donationStarts, detail: "Behavioral signal only" },
+    { label: "Donation page views", value: data.overview.donationViews, detail: "Online donations unavailable" },
   ];
   const trafficMax = Math.max(...data.traffic.flatMap((item) => [item.views, item.sessions, item.visitors]), 1);
   const viewsPoints = linePoints(data.traffic.map((item) => item.views), trafficMax);
   const sessionsPoints = linePoints(data.traffic.map((item) => item.sessions), trafficMax);
   const visitorsPoints = linePoints(data.traffic.map((item) => item.visitors), trafficMax);
-  const donationMax = Math.max(data.donation.viewed, data.donation.selected, data.donation.started, data.donation.completed, data.donation.failed, 1);
-  const donationSteps = [
-    { label: "Page viewed", value: data.donation.viewed },
-    { label: "Cause selected", value: data.donation.selected },
-    { label: "Checkout started", value: data.donation.started },
-    { label: "Completion event", value: data.donation.completed },
-  ];
 
   return <main className="admin-analytics-page"><div className="admin-analytics-shell">
     <section className="admin-analytics-intro">
@@ -111,7 +102,7 @@ export default function AnalyticsDashboard({ data }: { data: AnalyticsDashboardD
     <section className="admin-analytics-panel admin-analytics-panel--education"><PanelHeader eyebrow="Authoritative education data" title="Learning operations" note="Prisma records—not click estimates" /><div className="admin-analytics-education-stats"><div><strong>{formatMetric(data.education.enrollments)}</strong><span>Enrollments</span></div><div><strong>{data.education.scheduled}</strong><span>Scheduled</span></div><div><strong>{data.education.live}</strong><span>Live now</span></div><div><strong>{formatMetric(data.education.attendance)}</strong><span>Attendance</span></div><div><strong>{formatMetric(data.education.recordings)}</strong><span>Recordings</span></div><div><strong>{formatMetric(data.education.questions)}</strong><span>Questions</span></div></div><div className="admin-analytics-course-table"><div className="admin-analytics-course-table-head"><span>Course</span><span>Enrollments</span><span>Classes</span><span>Recordings</span></div>{data.courses.length ? data.courses.map((course) => <div key={course.title}><strong>{course.title}</strong><span>{course.enrollments}</span><span>{course.classes}</span><span>{course.recordings}</span></div>) : <div className="admin-analytics-course-empty"><GraduationCap size={18} /><span>Course performance appears when education records exist.</span></div>}</div></section>
 
     <section className="admin-analytics-secondary-grid">
-      <article className="admin-analytics-panel"><PanelHeader eyebrow="Donation journey" title="Checkout funnel" note="Events—not revenue" /><div className="admin-analytics-funnel">{donationSteps.map((step, index) => <div key={step.label}><span>{index + 1}</span><div><strong>{step.label}</strong><i style={{ width: `${Math.max(4, (step.value / donationMax) * 100)}%` }} /></div><b>{formatMetric(step.value)}</b></div>)}</div>{data.donation.failed > 0 ? <p className="admin-analytics-failed"><CircleDollarSign size={15} /> {data.donation.failed} failed checkout events</p> : null}<div className="admin-analytics-trust-note"><ShieldCheck size={17} /><span>Verified payment records remain the accounting source of truth.</span></div></article>
+      <article className="admin-analytics-panel"><PanelHeader eyebrow="Community support" title="Donation page interest" note="Page views, not revenue" /><div className="admin-analytics-funnel"><div><span>1</span><div><strong>Donation page viewed</strong><i style={{ width: data.overview.donationViews ? "100%" : "4%" }} /></div><b>{formatMetric(data.overview.donationViews)}</b></div></div><div className="admin-analytics-trust-note"><ShieldCheck size={17} /><span>Online donations are unavailable. Fee and finance records remain separate.</span></div></article>
       <article className="admin-analytics-panel"><PanelHeader eyebrow="Product signals" title="Meaningful actions" /><HorizontalBars items={data.events} /><div className="admin-analytics-trust-note"><HeartHandshake size={17} /><span>Aggregate behavior only. No names, emails, payment details, Zakat values, or religious profiles.</span></div></article>
     </section>
 

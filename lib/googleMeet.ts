@@ -3,6 +3,7 @@ import "server-only";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { getPrisma } from "@/lib/prisma";
 import { decryptGoogleRefreshToken } from "@/lib/googleMeetCrypto";
+import { automaticMeetAllowed } from "@/lib/googleMeetAvailability";
 import { createMeetSpaceWithToken, endMeetConferenceWithToken, GoogleMeetError, type MeetSpace } from "@/lib/googleMeetProvider";
 export { GoogleMeetError } from "@/lib/googleMeetProvider";
 
@@ -25,6 +26,8 @@ type GoogleTokens = {
 };
 
 export function googleOAuthConfigured() {
+  // Automatic Meet creation stays off on Production until the OAuth app is approved.
+  if (!automaticMeetAllowed({ VERCEL_ENV: process.env.VERCEL_ENV, GOOGLE_MEET_AUTOMATIC_ENABLED: process.env.GOOGLE_MEET_AUTOMATIC_ENABLED })) return false;
   return Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET && process.env.GOOGLE_OAUTH_REDIRECT_URI);
 }
 
@@ -89,7 +92,8 @@ export async function fetchGoogleAccountEmail(accessToken: string) {
 
 export async function getGoogleConnectionStatus(userId: string) {
   const connection = await getPrisma().googleMeetConnection.findUnique({ where: { userId }, select: { googleEmail: true, status: true, connectedAt: true } });
-  return { configured: googleOAuthConfigured() && googleTokenEncryptionConfigured(), connected: connection?.status === "CONNECTED", status: connection?.status ?? null, googleEmail: connection?.googleEmail ?? null, connectedAt: connection?.connectedAt.toISOString() ?? null };
+  const configured = googleOAuthConfigured() && googleTokenEncryptionConfigured();
+  return { configured, connected: configured && connection?.status === "CONNECTED", status: connection?.status ?? null, googleEmail: connection?.googleEmail ?? null, connectedAt: connection?.connectedAt.toISOString() ?? null };
 }
 
 type CachedAccessToken = { token: string; expiresAt: number; connectionUpdatedAt: number };

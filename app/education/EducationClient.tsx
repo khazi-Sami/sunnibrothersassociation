@@ -509,9 +509,9 @@ export default function EducationClient({ role, userId, initialAction }: { role:
                   </label>
                 ) : (
                   <label style={fieldStyle}>
-                    <span style={fieldLabelStyle}>Google Meet URL (optional)</span>
-                    <input aria-label="Google Meet URL" value={googleMeetUrl} onChange={(e) => setGoogleMeetUrl(e.target.value)} placeholder="Paste an existing Meet link, or leave blank for automatic creation" style={inputStyle} />
-                    <span style={helpTextStyle}>{googleConnection?.connected ? `Connected as ${googleConnection.googleEmail}. SBA creates a fresh meeting space when a teacher starts this class.` : <>Connect a Google account in <a href="/education/settings/google">Google Meet settings</a> for automatic creation, or paste an existing link.</>}</span>
+                    <span style={fieldLabelStyle}>Google Meet URL {googleConnection?.connected ? "(optional)" : "(required)"}</span>
+                    <input aria-label="Google Meet URL" required={!googleConnection?.connected} value={googleMeetUrl} onChange={(e) => setGoogleMeetUrl(e.target.value)} placeholder={googleConnection?.connected ? "Paste an existing Meet link, or leave blank for automatic creation" : "Paste an existing Meet link"} style={inputStyle} />
+                    <span style={helpTextStyle}>{googleConnection?.connected ? `Connected as ${googleConnection.googleEmail}. SBA creates a fresh meeting space when a teacher starts this class.` : googleConnection?.configured ? <>Connect a Google account in <a href="/education/settings/google">Google Meet settings</a> for automatic creation, or paste an existing link.</> : "Automatic Meet creation is unavailable in this environment. Paste an existing Meet link."}</span>
                     {((sessionType === "COURSE" ? eligible.length : assignedStudentIds.length) + 1 > 100) || (durationMinutes > 60 && (sessionType === "COURSE" ? eligible.length : assignedStudentIds.length) + 1 >= 3) ? <span role="status" style={warningChipStyle}>This setup exceeds the free personal Meet guideline of 100 participants or 60 minutes for meetings with three or more people.</span> : null}
                   </label>
                 )}

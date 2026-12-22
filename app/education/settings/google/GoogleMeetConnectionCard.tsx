@@ -42,11 +42,11 @@ export default function GoogleMeetConnectionCard({ result, reason }: { result?: 
     {disconnectNote && <p role="status" style={{ margin: 0, color: "#1b6849" }}>{disconnectNote}</p>}
     {error && <p role="alert" style={{ margin: 0, color: "#991b1b" }}>{error}</p>}
     {!connection ? <p style={{ margin: 0, color: "#586a62" }}>Checking connection…</p> : !connection.configured ? <>
-      <p style={{ margin: 0, color: "#586a62" }}>OAuth configuration is not set for this environment. Ask the project administrator to add the Google Meet preview variables from the setup guide.</p>
+      <p style={{ margin: 0, color: "#586a62" }}>Automatic Google Meet creation is unavailable in this environment. Teachers can paste an existing Meet link when creating a class.</p>
       <button type="button" disabled style={{ width: "fit-content" }} className="site-btn-primary">Connect Google account</button>
     </> : connection.connected ? <>
       <p style={{ margin: 0, color: "#173127" }}>Connected as <strong>{connection.googleEmail}</strong></p>
-      <p style={{ margin: 0, color: "#586a62" }}>Only the Google Meet space creation scope is used. SBA still checks the teacher and student’s course access before opening a meeting.</p>
+      <p style={{ margin: 0, color: "#586a62" }}>SBA requests your Google account email and permission to create Meet spaces. SBA still checks teacher and student course access before opening a meeting.</p>
       <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
         <a href="/api/integrations/google/connect" className="site-btn-secondary">Reconnect account</a>
         <button type="button" disabled={busy} onClick={disconnect} className="site-btn-secondary">{busy ? "Disconnecting…" : "Disconnect Google account"}</button>

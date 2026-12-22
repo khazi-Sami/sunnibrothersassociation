@@ -36,7 +36,7 @@ This academy pass did not verify or resolve the previously identified donation/p
 - The new academy migrations are additive. Historical migrations are not all additive: `20260407090000_live_classes_jitsi` drops `Class.meetLink` and `20260810130000_replace_jitsi_with_youtube_googlemeet` drops `Class.roomName`. Before migration, compare the production history and schema and preserve a tested backup. Do not rerun or rewrite already-applied migrations.
 - `DIRECT_URL` is used by Prisma CLI for migrations when set; `DATABASE_URL` is used by the application PostgreSQL adapter. Confirm both targets, TLS, pooling and a Vercel Node version supported by Prisma 7. The local build and demo database were tested; the linked Vercel environment was not.
 - The application blocks `/uploads` and does not present legacy non-YouTube recording URLs. Inventory old recording rows and all storage/CDN endpoints; move protected files to private storage before restoring access. Existing external public URLs and previously deployed assets are not secured until their storage and deployment are remediated.
-- Donation verification checks a Razorpay signature but does not persist a donation ledger or reconcile provider payment status and amount. Review independently; this release does not modify or test payment transactions.
+- Online donation checkout is unavailable. The donation page lists causes and displays an availability notice; fee and finance records remain separate.
 
 ## Manual video checks before release
 
